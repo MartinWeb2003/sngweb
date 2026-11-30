@@ -1,0 +1,64 @@
+import type { ReactNode } from "react";
+import { ArrowRight, Play } from "lucide-react";
+import { HeroVisual } from "./HeroVisual";
+
+interface HeroProps {
+  title?: ReactNode;
+  subtitle?: ReactNode;
+  poster?: string;
+  posterAlt?: string;
+  bubbles?: [string, string];
+  /** Very large type for short headlines (homepage); landing pages with long SEO headlines turn it off. */
+  bigTitle?: boolean;
+}
+
+export function Hero({
+  title = (
+    <>
+      <span className="block animate-title-in">Pokloni</span>
+      <span className="block animate-title-in text-coral [animation-delay:350ms]">pjesmu.</span>
+    </>
+  ),
+  subtitle = "Napisanu samo za njih, s njihovim imenom i vašim internim forama. Uz animirani video za WhatsApp i Viber. Već od 15 €.",
+  poster = "/samples/hero-ivan.webp",
+  posterAlt = "Primjer animirane video čestitke: obiteljski chat s tekstom rođendanske pjesme za Ivana",
+  bubbles = ["Ivane, Ivane, sretan ti rođendan!", "Sto godina živio!"],
+  bigTitle = true,
+}: HeroProps) {
+  return (
+    <section className="relative overflow-hidden">
+      <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-8 sm:px-6 md:grid-cols-[1.15fr_0.85fr] md:pb-28 md:pt-14">
+        <div>
+          <h1
+            className={`font-display font-extrabold tracking-tight text-balance ${
+              bigTitle
+                ? "text-[clamp(4.5rem,12vw,10rem)] leading-[0.86] tracking-[-0.045em]"
+                : "animate-rise text-4xl leading-[1.08] sm:text-5xl lg:text-6xl"
+            }`}
+          >
+            {title}
+          </h1>
+          <p className="mt-8 max-w-xl animate-rise text-lg [animation-delay:150ms] leading-relaxed text-ink-soft text-pretty">{subtitle}</p>
+
+          <div className="mt-8 flex animate-rise flex-col gap-3 [animation-delay:300ms] sm:flex-row">
+            <a
+              href="#narudzba"
+              className="group inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-coral px-7 text-base font-semibold text-white shadow-[0_8px_24px_-8px_var(--color-coral)] hover:bg-coral-dark"
+            >
+              Složi svoju pjesmu
+              <ArrowRight className="size-5 transition-transform group-hover:translate-x-0.5" />
+            </a>
+            <a
+              href="#primjeri"
+              className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border-2 border-ink/10 bg-white/70 px-7 text-base font-semibold hover:border-ink/25"
+            >
+              <Play className="size-4 fill-current" /> Poslušaj primjere
+            </a>
+          </div>
+        </div>
+
+        <HeroVisual poster={poster} posterAlt={posterAlt} bubbles={bubbles} />
+      </div>
+    </section>
+  );
+}
