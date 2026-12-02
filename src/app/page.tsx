@@ -1,6 +1,6 @@
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
-import { SampleShowcase } from "@/components/SampleShowcase";
+import { ProductShowcase } from "@/components/ProductShowcase";
 import { HowItWorks } from "@/components/HowItWorks";
 import { OrderConfigurator } from "@/components/OrderConfigurator";
 import { CtaSection } from "@/components/CtaSection";
@@ -12,7 +12,7 @@ export default function HomePage() {
       <Navbar />
       <main>
         <Hero />
-        <SampleShowcase />
+        <ProductShowcase />
         <HowItWorks />
         <OrderConfigurator />
         <CtaSection />

@@ -12,6 +12,14 @@ function FacebookIcon() {
   );
 }
 
+function GmailIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 7.5V18a1 1 0 0 0 1 1h3v-7.5l5 3.75 5-3.75V19h3a1 1 0 0 0 1-1V7.5a1.5 1.5 0 0 0-2.4-1.2L12 11 5.4 6.3A1.5 1.5 0 0 0 3 7.5z" />
+    </svg>
+  );
+}
+
 function InstagramIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -34,6 +42,14 @@ export function Footer() {
             <Mail className="size-4" /> {siteConfig.ownerEmail}
           </a>
           <div className="mt-2 flex gap-2">
+            <a
+              href={`mailto:${siteConfig.ownerEmail}`}
+              aria-label="Pošalji e-mail na Gmail"
+              title={siteConfig.ownerEmail}
+              className="flex size-11 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
+            >
+              <GmailIcon />
+            </a>
             {facebook && (
               <a href={facebook} target="_blank" rel="noopener" aria-label="Facebook" className="flex size-11 items-center justify-center rounded-full bg-white/10 hover:bg-white/20">
                 <FacebookIcon />
@@ -64,7 +80,7 @@ export function Footer() {
           <h2 className="font-display text-sm font-bold uppercase tracking-widest text-white">Stranica</h2>
           <ul className="mt-3 space-y-1 text-sm">
             {[
-              ["/#primjeri", "Primjeri"],
+              ["/#primjeri", "Ponuda"],
               ["/#kako-radi", "Kako radi"],
               ["/#narudzba", "Naruči pjesmu"],
               ["/privatnost", "Zaštita privatnosti"],

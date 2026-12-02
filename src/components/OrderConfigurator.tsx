@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check, CheckCircle2, ChevronDown, Copy, CreditCard, ExternalLink, Loader2, Mail, Plus, ShieldCheck, Video, Zap } from "lucide-react";
-import { formatPrice, musicStyles, occasions, siteConfig } from "@/config/site";
+import { formatPrice, musicStyles, occasions, paymentNote, revolutPayUrl, siteConfig } from "@/config/site";
 import { isoDay, orDefault, priceLines, totalOf, validateOrder, type FieldErrors } from "@/lib/order";
 import { PRESELECT_EVENT } from "@/lib/preselect";
 import type { OrderLine, OrderPayload, OrderResponse, PreselectDetail } from "@/types/order";
@@ -67,6 +67,8 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
         ...(d.occasion && { occasion: d.occasion }),
         ...(d.musicStyle && { musicStyle: d.musicStyle }),
       }));
+      // Show what was pre-filled (occasion and style live in the optional panel).
+      if (d.occasion || d.musicStyle) setMoreOpen(true);
     };
     window.addEventListener(PRESELECT_EVENT, onPreselect);
     return () => window.removeEventListener(PRESELECT_EVENT, onPreselect);
@@ -546,7 +548,7 @@ function Field(props: { label: string; hint?: string; error?: string; input: (id
 
 function Confirmation({ done, order, onReset }: { done: Done; order: OrderPayload; onReset: () => void }) {
   const pd = siteConfig.paymentDetails;
-  const reference = `Narudžba ${done.orderId}`;
+  const reference = paymentNote(done.orderId);
   const methods = [
     pd.keksPayPhone && { label: "KEKS Pay", value: pd.keksPayPhone },
     pd.iban && { label: "IBAN", value: pd.iban, note: pd.recipient ? `Primatelj: ${pd.recipient}` : undefined },
@@ -598,7 +600,7 @@ function Confirmation({ done, order, onReset }: { done: Done; order: OrderPayloa
             {pd.revolutLink && (
               <>
                 <a
-                  href={pd.revolutLink}
+                  href={revolutPayUrl(done.orderId)}
                   target="_blank"
                   rel="noopener"
                   className="mt-3 flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-coral px-6 text-base font-semibold text-white hover:bg-coral-dark"
@@ -612,7 +614,7 @@ function Confirmation({ done, order, onReset }: { done: Done; order: OrderPayloa
               </>
             )}
             <p className="mt-3 text-sm text-ink-soft">
-              Upiši iznos <b className="text-ink">{formatPrice(done.total)}</b> i u opis plaćanja stavi broj narudžbe:
+              Upiši iznos <b className="text-ink">{formatPrice(done.total)}</b>. Opis plaćanja s brojem narudžbe već je upisan, samo ga nemoj brisati:
             </p>
             <ul className="mt-3 space-y-2">
               <CopyRow label="Opis plaćanja" value={reference} />

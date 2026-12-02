@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CheckCircle2, Clock, ShieldAlert } from "lucide-react";
-import { formatPrice } from "@/config/site";
+import { formatPrice, paymentNote } from "@/config/site";
 import { Logo } from "@/components/Logo";
 import { dbEnabled, getOrder } from "@/lib/db";
 import { formatDateHr, orDefault } from "@/lib/order";
@@ -99,7 +99,7 @@ export default async function ConfirmPage({ searchParams }: PageProps<"/potvrda"
                 <input type="hidden" name="t" value={t} />
                 <p className="mb-3 text-sm text-ink-soft">
                   Provjeri u Revolutu da je stiglo <b className="text-ink">{formatPrice(order.total_eur)}</b> s opisom{" "}
-                  <b className="text-ink">#{order.id}</b>.
+                  <b className="text-ink">{paymentNote(order.id)}</b>.
                 </p>
                 <button
                   type="submit"

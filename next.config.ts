@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Hide the Next.js dev badge (bottom left). It only ever shows in `next dev`.
+  devIndicators: false,
   turbopack: {
     root: process.cwd(),
     rules: {

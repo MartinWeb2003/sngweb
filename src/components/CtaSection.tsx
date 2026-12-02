@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Mail } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { formatPrice, siteConfig } from "@/config/site";
 
 const lines: { text: string; accent?: boolean }[][] = [
@@ -17,8 +17,11 @@ const BARS = Array.from({ length: 56 }, (_, i) => ({
   accent: i % 7 === 3,
 }));
 
+/** Last entrance (the button) starts at 1500 ms and runs 450 ms. */
+const RELEASE_MS = 2000;
+
 /**
- * Closing call to action, staged like a film ending: letterbox bars close in, the headline
+ * Closing call to action, staged like a film ending: the headline
  * resolves word by word out of a blur, film grain flickers and an equalizer pulses along the bottom.
  * Everything starts when the section scrolls into view.
  */
@@ -42,24 +45,42 @@ export function CtaSection() {
     return () => io.disconnect();
   }, []);
 
+  // Until the entrance has played, the page stops at the bottom of this section, so the footer
+  // can't be reached mid-animation. Released when the button has risen in.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let held = true;
+    const limit = () => el.getBoundingClientRect().bottom + window.scrollY - window.innerHeight;
+    const onScroll = () => {
+      if (held && window.scrollY > limit() + 1) window.scrollTo({ top: limit(), behavior: "instant" });
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (held && e.deltaY > 0 && window.scrollY >= limit() - 1) e.preventDefault();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", onWheel, { passive: false });
+    const release = () => {
+      held = false;
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", onWheel);
+    };
+    const timer = shown ? window.setTimeout(release, RELEASE_MS) : 0;
+    return () => {
+      window.clearTimeout(timer);
+      release();
+    };
+  }, [shown]);
+
   const on = (cls: string) => (shown ? cls : "opacity-0");
   let word = 0;
 
   return (
     <section ref={ref} className="relative isolate overflow-hidden bg-night text-white">
-      {/* Letterbox bars */}
-      <div
-        aria-hidden="true"
-        className={`absolute inset-x-0 top-0 z-20 h-10 origin-top bg-black sm:h-16 ${shown ? "animate-letterbox" : "scale-y-0"}`}
-      />
-      <div
-        aria-hidden="true"
-        className={`absolute inset-x-0 bottom-0 z-20 h-10 origin-bottom bg-black sm:h-16 ${shown ? "animate-letterbox" : "scale-y-0"}`}
-      />
       {/* Film grain */}
       <div aria-hidden="true" className="film-grain pointer-events-none absolute -inset-1/2 z-10 opacity-[0.08]" />
 
-      <div className="relative z-0 mx-auto max-w-6xl px-4 pb-40 pt-28 text-center sm:px-6 md:pb-48 md:pt-36">
+      <div className="relative z-0 mx-auto flex min-h-[100svh] max-w-6xl flex-col items-center justify-center px-4 pb-36 pt-20 text-center sm:px-6 md:pb-44">
         <h2 className="font-display text-6xl font-extrabold leading-[0.95] tracking-tight sm:text-8xl lg:text-9xl">
           {lines.map((line, li) => (
             <span key={li} className="block">
@@ -87,7 +108,7 @@ export function CtaSection() {
           gotovo {siteConfig.delivery.express}.
         </p>
 
-        <div className={`mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row ${on("animate-rise")}`} style={{ animationDelay: "1500ms" }}>
+        <div className={`mt-10 flex justify-center ${on("animate-rise")}`} style={{ animationDelay: "1500ms" }}>
           <a
             href="#narudzba-forma"
             className="group inline-flex min-h-14 animate-glow items-center justify-center gap-2 rounded-full bg-coral px-8 text-lg font-semibold text-white hover:bg-coral-dark"
@@ -95,19 +116,13 @@ export function CtaSection() {
             Složi svoju pjesmu
             <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
           </a>
-          <a
-            href={`mailto:${siteConfig.ownerEmail}`}
-            className="inline-flex min-h-14 items-center justify-center gap-2 rounded-full border-2 border-white/20 px-8 text-lg font-semibold hover:border-white/50"
-          >
-            <Mail className="size-5" /> Imaš pitanje? Piši nam
-          </a>
         </div>
       </div>
 
-      {/* Equalizer along the bottom, just above the lower letterbox bar */}
+      {/* Equalizer along the bottom edge */}
       <div
         aria-hidden="true"
-        className={`absolute inset-x-0 bottom-10 z-0 flex h-24 items-end gap-[3px] px-2 sm:bottom-16 sm:h-32 ${on("animate-rise")}`}
+        className={`absolute inset-x-0 bottom-0 z-0 flex h-28 items-end gap-[3px] px-2 sm:h-36 ${on("animate-rise")}`}
         style={{ animationDelay: "900ms" }}
       >
         {BARS.map((b, i) => (

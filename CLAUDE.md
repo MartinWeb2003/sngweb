@@ -1,8 +1,8 @@
 # CLAUDE.md: moja pjesma website
 
 Mobile-first Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS v4 site, all copy in natural Croatian
-(with č, ć, ž, š, đ). Sells personalised songs (MP3, 15 €), an animated video add-on (MP4, +15 €) and same-day
-express (+10 €).
+(with č, ć, ž, š, đ). Sells personalised songs (MP3, 15 €), an animated video add-on (MP4, +10 €) and same-day
+express (+5 €).
 
 ## Hard rules
 - **No payment gateway.** No Stripe or card checkout. Orders go to `POST /api/order`, which recomputes the price

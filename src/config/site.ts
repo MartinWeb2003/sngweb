@@ -1,4 +1,3 @@
-import type { SampleItem } from "@/types/order";
 
 interface PaymentDetails {
   iban: string;
@@ -33,8 +32,8 @@ export const siteConfig = {
 
   pricing: {
     baseSong: 15,
-    videoAddon: 15,
-    expressAddon: 10,
+    videoAddon: 10,
+    expressAddon: 5,
     currency: "€",
   },
 
@@ -59,88 +58,7 @@ export const siteConfig = {
   /** Prefix of generated order IDs (#PJ-2048). */
   orderPrefix: "PJ",
 
-  samples: [
-    {
-      id: "ivane-rodendan",
-      title: "Ivane, sretan rođendan",
-      subtitle: "Rođendan · hercegovački pop-folk",
-      category: "rodendani",
-      type: "video",
-      src: "/samples/rodendan-ivan.mp4",
-      poster: "/samples/rodendan-ivan.webp",
-      duration: "1:09",
-      lyrics: ["Ivane, Ivane, sretan ti rođendan!", "Neka ti je svaka staza puna sunca svaki dan"],
-      preset: { occasion: "Rođendan", musicStyle: "Tamburaški / Narodno", video: true },
-    },
-    {
-      id: "baka-i-dida",
-      title: "Bit ćete baka i dida",
-      subtitle: "Najava trudnoće · ukulele pop",
-      category: "pozivnice",
-      type: "video",
-      src: "/samples/najava-baka-i-dida.mp4",
-      poster: "/samples/najava-baka-i-dida.webp",
-      duration: "0:36",
-      lyrics: ["Malo srce kuca, nosi sunce u naš dom", "U lipnju stiže netko mali…"],
-      preset: { occasion: "Pozivnica (Krštenje/Vjenčanje)", musicStyle: "Emotivna balada", video: true },
-    },
-    {
-      id: "black-friday",
-      title: "Nisam potrošila, uštedjela sam",
-      subtitle: "Za dečka / curu · zabavni pop",
-      category: "ljubav",
-      type: "video",
-      src: "/samples/ljubav-black-friday.mp4",
-      poster: "/samples/ljubav-black-friday.webp",
-      duration: "0:41",
-      lyrics: ["Nisam potrošila 300 €", "UŠTEDJELA sam 450 €!"],
-      preset: { occasion: "Godišnjica / Ljubav", musicStyle: "Pop / Zabavno", video: true },
-    },
-    {
-      id: "rex-carape",
-      title: "Rex, vrati čarape!",
-      subtitle: "Pjesmica o ljubimcu · veseli jingle",
-      category: "jinglovi",
-      type: "video",
-      src: "/samples/jingle-rex.mp4",
-      poster: "/samples/jingle-rex.webp",
-      duration: "0:36",
-      lyrics: ["Tko mi je opet uzeo čarape?!", "Rex, Rex, Rex…"],
-      preset: { occasion: "Ostalo", musicStyle: "Veselo i zabavno", video: true },
-    },
-    {
-      id: "petra-vozi",
-      title: "Pazi, Petra vozi!",
-      subtitle: "Položen vozački · veseli jingle",
-      category: "jinglovi",
-      type: "video",
-      src: "/samples/jingle-petra.mp4",
-      poster: "/samples/jingle-petra.webp",
-      duration: "0:34",
-      lyrics: ["Petra ima vozačku", "Svi se sklonite, cesta gori!"],
-      preset: { occasion: "Ostalo", musicStyle: "Moderni Jingle", video: true },
-    },
-    {
-      id: "ivani-imendan",
-      title: "Ivane, sretan imendan",
-      subtitle: "Imendan · tamburaški jingle (samo MP3)",
-      category: "rodendani",
-      type: "audio",
-      src: "/samples/imendan-ivani.mp3",
-      duration: "0:31",
-      lyrics: ["Danas slavimo, čaše dižemo", "Za našeg Ivana složno pjevamo"],
-      preset: { occasion: "Rođendan", musicStyle: "Tamburaški / Narodno", video: false },
-    },
-  ] satisfies SampleItem[],
 } as const;
-
-export const sampleFilters = [
-  { id: "sve", label: "Sve" },
-  { id: "rodendani", label: "Rođendani" },
-  { id: "ljubav", label: "Ljubav & Godišnjice" },
-  { id: "pozivnice", label: "Video pozivnice & Kumstva" },
-  { id: "jinglovi", label: "Jinglovi" },
-] as const;
 
 export const occasions = [
   "Rođendan",
@@ -160,6 +78,15 @@ export const musicStyles = [
   "Dječja pjesmica",
   "Moderni Jingle",
 ] as const;
+
+/** Payment note for an order, e.g. "PJ-2048 NE BRISATI". The ID is how we match the payment to the order. */
+export const paymentNote = (orderId: string) => `${orderId.replace(/^#/, "")} NE BRISATI`;
+
+/** Revolut link with the payment note already filled in (revolut.me reads ?note=; it ignores amounts). */
+export const revolutPayUrl = (orderId: string) => {
+  const link = siteConfig.paymentDetails.revolutLink;
+  return link ? `${link}?currency=EUR&note=${encodeURIComponent(paymentNote(orderId))}` : "";
+};
 
 /** "15 €" with a non-breaking space, so the € never wraps onto its own line (e-mails on phones). */
 export const formatPrice = (n: number) => `${n}\u00a0${siteConfig.pricing.currency}`;

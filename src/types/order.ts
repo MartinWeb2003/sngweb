@@ -1,25 +1,3 @@
-export type SampleCategory = "rodendani" | "ljubav" | "pozivnice" | "jinglovi";
-
-export interface SampleItem {
-  id: string;
-  title: string;
-  /** Short line under the title (occasion / style). */
-  subtitle: string;
-  category: SampleCategory;
-  /** "video" renders a 9:16 phone frame, "audio" renders a waveform player. */
-  type: "video" | "audio";
-  /** Path under /public, e.g. "/samples/rodendan-ivan.mp4". */
-  src: string;
-  /** Lightweight WebP poster shown before playback (video samples). */
-  poster?: string;
-  /** Duration label, e.g. "0:34". */
-  duration: string;
-  /** A few lines of the lyrics, shown on the card. */
-  lyrics: string[];
-  /** Pre-selects these values in the order form ("Naruči sličan stil"). */
-  preset: { occasion: string; musicStyle: string; video: boolean };
-}
-
 export interface OrderPayload {
   video: boolean;
   express: boolean;

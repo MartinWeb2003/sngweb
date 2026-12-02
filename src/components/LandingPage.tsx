@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { Sparkles } from "lucide-react";
 import { getLanding } from "@/config/landings";
 import { Navbar } from "./Navbar";
 import { Hero } from "./Hero";
-import { SampleShowcase } from "./SampleShowcase";
+import { ProductShowcase } from "./ProductShowcase";
 import { HowItWorks } from "./HowItWorks";
 import { OrderConfigurator } from "./OrderConfigurator";
 import { CtaSection } from "./CtaSection";
@@ -48,32 +47,7 @@ export function LandingPage({ slug }: { slug: string }) {
           bigTitle={false}
         />
 
-        <section className="pb-20">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 md:grid-cols-[1.3fr_1fr]">
-            <div>
-              <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{l.intro.heading}</h2>
-              {l.intro.paragraphs.map((p) => (
-                <p key={p.slice(0, 24)} className="mt-4 text-lg leading-relaxed text-ink-soft">
-                  {p}
-                </p>
-              ))}
-            </div>
-            <div className="rounded-3xl border border-line bg-white/70 p-6">
-              <h3 className="flex items-center gap-2 font-display text-lg font-bold">
-                <Sparkles className="size-5 text-coral" /> Ideje za narudžbu
-              </h3>
-              <ul className="mt-4 flex flex-wrap gap-2">
-                {l.intro.ideas.map((idea) => (
-                  <li key={idea} className="rounded-full bg-cream-2 px-3 py-1.5 text-sm font-medium">
-                    {idea}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <SampleShowcase initialFilter={l.sampleFilter} />
+        <ProductShowcase highlight={l.product} />
         <HowItWorks />
         <OrderConfigurator defaultOccasion={l.defaultOccasion} defaultVideo={l.defaultVideo} />
         <CtaSection />

@@ -1,4 +1,4 @@
-import { formatPrice, siteConfig } from "@/config/site";
+import { formatPrice, paymentNote, revolutPayUrl, siteConfig } from "@/config/site";
 import type { OrderLine, OrderPayload } from "@/types/order";
 import { formatDateHr, orDefault } from "./order";
 
@@ -42,7 +42,7 @@ function matchBlock(orderId: string, order: OrderPayload, total: number, confirm
   const who = order.customerName ? `${esc(order.customerName)}, ` : "";
   return `<div style="border:2px solid #ef5a3c;border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:14px;line-height:1.55">
 <div style="font-weight:700;margin-bottom:6px">Kako prepoznati uplatu</div>
-U Revolutu traži uplatu od <b>${formatPrice(total)}</b> s opisom <b>${esc(orderId)}</b>.<br>
+U Revolutu traži uplatu od <b>${formatPrice(total)}</b> s opisom <b>${esc(paymentNote(orderId))}</b>.<br>
 Kupac: ${who}${esc(order.customerEmail)}
 ${
   confirmUrl
@@ -86,7 +86,7 @@ ${priceTable(lines, total)}
     `Priča:\n${order.storyDetails}`,
     `Kupac: ${order.customerName || "(bez imena)"} <${order.customerEmail}> ${order.customerPhone ?? ""}`,
     `Ukupno: ${formatPrice(total)}`,
-    `U Revolutu traži uplatu od ${formatPrice(total)} s opisom "${orderId}".`,
+    `U Revolutu traži uplatu od ${formatPrice(total)} s opisom "${paymentNote(orderId)}".`,
     confirmUrl ? `Potvrdi uplatu: ${confirmUrl}` : "",
   ]
     .filter(Boolean)
@@ -106,10 +106,10 @@ function paymentBlock(orderId: string, total: number) {
     return `<p style="font-size:14px;line-height:1.55">Javit ćemo ti se na ovaj e-mail unutar 1 sata s detaljima za uplatu.</p>`;
   }
   const button = pd.revolutLink
-    ? `<p style="margin:0 0 14px"><a href="${esc(pd.revolutLink)}" style="display:inline-block;background:#ef5a3c;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Plati ${formatPrice(total)}</a></p><p style="margin:-6px 0 14px;font-size:12px;color:#7a6a5f">Kartica, Apple Pay ili Revolut, preko službenog Revolut linka.</p>`
+    ? `<p style="margin:0 0 14px"><a href="${esc(revolutPayUrl(orderId))}" style="display:inline-block;background:#ef5a3c;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Plati ${formatPrice(total)}</a></p><p style="margin:-6px 0 14px;font-size:12px;color:#7a6a5f">Kartica, Apple Pay ili Revolut, preko službenog Revolut linka.</p>`
     : "";
-  return `${button}<p style="font-size:14px;margin:0 0 6px">Uplati <b>${formatPrice(total)}</b>${button ? " preko gumba iznad" : ""}${button && rows.length ? " ili izravno" : ""}. U opis plaćanja upiši broj narudžbe:</p>
-<table style="border-collapse:collapse;font-size:14px">${rows.join("")}${row("Opis plaćanja", `Narudžba ${esc(orderId)}`)}</table>
+  return `${button}<p style="font-size:14px;margin:0 0 6px">Uplati <b>${formatPrice(total)}</b>${button ? " preko gumba iznad" : ""}${button && rows.length ? " ili izravno" : ""}. ${button ? "Opis plaćanja s brojem narudžbe već je upisan na Revolut stranici, samo ga nemoj brisati. Ako plaćaš izravno, upiši ga sam:" : "U opis plaćanja upiši broj narudžbe:"}</p>
+<table style="border-collapse:collapse;font-size:14px">${rows.join("")}${row("Opis plaćanja", esc(paymentNote(orderId)))}</table>
 <p style="font-size:13px;color:#7a6a5f;margin-top:10px">Čim vidimo uplatu, krećemo s izradom.</p>`;
 }
 

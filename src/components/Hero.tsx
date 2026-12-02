@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowRight, Play } from "lucide-react";
+import { ArrowRight, LayoutGrid } from "lucide-react";
 import { HeroVisual } from "./HeroVisual";
 
 interface HeroProps {
@@ -27,7 +27,7 @@ export function Hero({
 }: HeroProps) {
   return (
     <section className="relative overflow-hidden">
-      <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-8 sm:px-6 md:grid-cols-[1.15fr_0.85fr] md:pb-28 md:pt-14">
+      <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-8 sm:px-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:pb-28 md:pt-14">
         <div>
           <h1
             className={`font-display font-extrabold tracking-tight text-balance ${
@@ -52,7 +52,7 @@ export function Hero({
               href="#primjeri"
               className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border-2 border-ink/10 bg-white/70 px-7 text-base font-semibold hover:border-ink/25"
             >
-              <Play className="size-4 fill-current" /> Poslušaj primjere
+              <LayoutGrid className="size-4" /> Pogledaj ponudu
             </a>
           </div>
         </div>

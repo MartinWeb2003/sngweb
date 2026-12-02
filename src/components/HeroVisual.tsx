@@ -25,11 +25,12 @@ export function HeroVisual({ poster, posterAlt, bubbles }: Props) {
     let frame = 0;
     let px = 0;
     let py = 0;
+    // Offsets are measured from where the page was when the script started, so the layers rest exactly
+    // where the entrance animation left them (JS can hydrate after the CSS animation has finished).
+    const y0 = window.scrollY;
     const apply = () => {
       frame = 0;
-      const r = el.getBoundingClientRect();
-      // 0 when the visual is centred in the viewport, grows as it scrolls away.
-      const sy = r.top + r.height / 2 - window.innerHeight / 2;
+      const sy = y0 - window.scrollY;
       el.style.setProperty("--sy", `${Math.max(-600, Math.min(600, sy))}`);
       el.style.setProperty("--px", `${px}`);
       el.style.setProperty("--py", `${py}`);
@@ -58,6 +59,8 @@ export function HeroVisual({ poster, posterAlt, bubbles }: Props) {
 
   // speed = share of the scroll offset applied to the layer; depth = pointer travel in px.
   const layer = (speed: number, depth: number, rotate: number) => ({
+    // Short ease so the first pointer move glides instead of snapping.
+    transition: "transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)",
     transform: `translate3d(calc(var(--px, 0) * ${depth}px), calc(var(--sy, 0) * ${speed}px + var(--py, 0) * ${depth}px), 0) rotate(${rotate}deg)`,
   });
 
