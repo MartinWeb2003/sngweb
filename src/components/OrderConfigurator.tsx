@@ -377,7 +377,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
                 <p className="text-xs leading-relaxed text-ink-soft">
                   Podatke koristimo samo za izradu i isporuku pjesme.{" "}
                   <a href="/privatnost" className="underline underline-offset-2">
-                    Zaštita privatnosti
+                    Privatnost
                   </a>
                 </p>
               </div>

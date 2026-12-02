@@ -7,7 +7,7 @@ import { formatPrice, siteConfig } from "@/config/site";
 import { Logo } from "./Logo";
 
 const links = [
-  { href: "/#primjeri", label: "Ponuda" },
+  { href: "/#ponuda", label: "Ponuda" },
   { href: "/#kako-radi", label: "Kako radi" },
 ];
 

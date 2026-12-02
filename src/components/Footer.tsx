@@ -63,27 +63,26 @@ export function Footer() {
           </div>
         </div>
 
-        <nav aria-label="Prigode">
+        <div>
           <h2 className="font-display text-sm font-bold uppercase tracking-widest text-white">Prigode</h2>
           <ul className="mt-3 space-y-1 text-sm">
             {landings.map((l) => (
-              <li key={l.slug}>
-                <Link href={`/${l.slug}`} className="inline-flex min-h-9 items-center hover:text-white">
-                  {l.navLabel}
-                </Link>
+              <li key={l.slug} className="flex min-h-9 items-center">
+                {l.navLabel}
               </li>
             ))}
           </ul>
-        </nav>
+        </div>
 
         <nav aria-label="Stranica">
           <h2 className="font-display text-sm font-bold uppercase tracking-widest text-white">Stranica</h2>
           <ul className="mt-3 space-y-1 text-sm">
             {[
-              ["/#primjeri", "Ponuda"],
+              ["/", "Početna"],
+              ["/#ponuda", "Ponuda"],
               ["/#kako-radi", "Kako radi"],
               ["/#narudzba", "Naruči pjesmu"],
-              ["/privatnost", "Zaštita privatnosti"],
+              ["/privatnost", "Privatnost"],
             ].map(([href, label]) => (
               <li key={href}>
                 <Link href={href} className="inline-flex min-h-9 items-center hover:text-white">

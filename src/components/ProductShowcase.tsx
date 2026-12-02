@@ -47,7 +47,7 @@ export function ProductShowcase({
   const list = highlight ? [...products].sort((a, b) => Number(b.id === highlight) - Number(a.id === highlight)) : products;
 
   return (
-    <section id="primjeri" className="relative overflow-hidden bg-night py-20 text-white md:py-28">
+    <section id="ponuda" className="relative overflow-hidden bg-night py-20 text-white md:py-28">
       <div aria-hidden="true" className="notes-drift pointer-events-none absolute inset-0 opacity-[0.035]" />
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">

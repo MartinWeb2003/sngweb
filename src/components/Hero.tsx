@@ -49,7 +49,7 @@ export function Hero({
               <ArrowRight className="size-5 transition-transform group-hover:translate-x-0.5" />
             </a>
             <a
-              href="#primjeri"
+              href="#ponuda"
               className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border-2 border-ink/10 bg-white/70 px-7 text-base font-semibold hover:border-ink/25"
             >
               <LayoutGrid className="size-4" /> Pogledaj ponudu
