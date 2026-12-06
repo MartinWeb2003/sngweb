@@ -1,9 +1,11 @@
+import { after } from "next/server";
 import { siteConfig } from "@/config/site";
 import { customerEmail, ownerEmail } from "@/lib/email";
-import { dbEnabled, insertOrder } from "@/lib/db";
+import { dbEnabled, insertOrder, type OrderTracking } from "@/lib/db";
 import { sendMail, ownerAddress } from "@/lib/mail";
 import { confirmEnabled, confirmUrl } from "@/lib/sign";
-import { priceLines, totalOf, validateOrder } from "@/lib/order";
+import { requestContext, sendCapiEvent } from "@/lib/meta-capi";
+import { orderEventId, priceLines, totalOf, validateOrder } from "@/lib/order";
 import type { OrderPayload, OrderResponse } from "@/types/order";
 
 const str = (v: unknown, max = 3000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -20,6 +22,28 @@ function rateLimited(ip: string) {
 
 function newOrderId() {
   return `#${siteConfig.orderPrefix}-${Math.floor(1000 + Math.random() * 9000)}`;
+}
+
+/** Ad info and (only with cookie consent) Meta matching data to store with the order. */
+function trackingFor(req: Request, raw: Record<string, unknown>): OrderTracking {
+  const ctx = requestContext(req);
+  const a = (raw.attribution && typeof raw.attribution === "object" ? raw.attribution : {}) as Record<string, unknown>;
+  const opt = (v: unknown, max = 200) => str(v, max) || null;
+  const fbc = ctx.consent ? ctx.fbc || str(raw.fbc, 600) || undefined : undefined;
+  return {
+    utm_source: opt(a.utm_source),
+    utm_medium: opt(a.utm_medium),
+    utm_campaign: opt(a.utm_campaign),
+    utm_content: opt(a.utm_content),
+    fbclid: opt(a.fbclid, 500),
+    landing_page: opt(a.landing, 300),
+    tracking_consent: ctx.consent,
+    meta_fbp: ctx.consent ? ctx.fbp ?? null : null,
+    meta_fbc: fbc ?? null,
+    client_ip: ctx.consent ? ctx.ip ?? null : null,
+    client_ua: ctx.consent ? str(ctx.ua, 500) || null : null,
+    source_url: ctx.consent ? str(req.headers.get("referer"), 500) || null : null,
+  };
 }
 
 const json = (body: OrderResponse, status = 200) => Response.json(body, { status });
@@ -60,6 +84,15 @@ export async function POST(req: Request) {
     return json({ ok: false, error: "Provjeri označena polja.", fields }, 422);
   }
 
+  const tracking = trackingFor(req, raw);
+  order.attribution = {
+    utm_source: tracking.utm_source ?? undefined,
+    utm_medium: tracking.utm_medium ?? undefined,
+    utm_campaign: tracking.utm_campaign ?? undefined,
+    utm_content: tracking.utm_content ?? undefined,
+    landing: tracking.landing_page ?? undefined,
+  };
+
   const lines = priceLines(order); // server-side price, never trust the client total
   const total = totalOf(lines);
 
@@ -68,7 +101,7 @@ export async function POST(req: Request) {
   let stored = false;
   if (dbEnabled()) {
     for (let attempt = 0; attempt < 5; attempt++) {
-      const r = await insertOrder(orderId, order, total);
+      const r = await insertOrder(orderId, order, total, tracking);
       if (r === "duplicate") {
         orderId = newOrderId();
         continue;
@@ -100,6 +133,31 @@ export async function POST(req: Request) {
   // The customer copy is a nice-to-have: with Resend's test sender (onboarding@resend.dev)
   // it only reaches your own address until you verify a domain, so a failure here is not fatal.
   const emailed = await sendMail({ to: order.customerEmail, replyTo: ownerAddress(), ...customer });
+
+  // Meta Conversions API: same event ids as the browser pixel fires on the confirmation screen.
+  if (tracking.tracking_consent) {
+    const ctx = {
+      ip: tracking.client_ip ?? undefined,
+      ua: tracking.client_ua ?? undefined,
+      fbp: tracking.meta_fbp ?? undefined,
+      fbc: tracking.meta_fbc ?? undefined,
+    };
+    const customData = {
+      currency: "EUR",
+      value: total,
+      content_type: "product",
+      content_ids: [order.video ? "pjesma-video" : "pjesma"],
+      content_category: order.occasion || "Ostalo",
+      num_items: 1,
+    };
+    const common = { sourceUrl: tracking.source_url ?? siteConfig.siteUrl, ctx, email: order.customerEmail, phone: order.customerPhone, customData };
+    after(() =>
+      Promise.all([
+        sendCapiEvent({ name: "InitiateCheckout", eventId: orderEventId("ic", orderId), ...common }),
+        sendCapiEvent({ name: "Lead", eventId: orderEventId("lead", orderId), ...common }),
+      ]),
+    );
+  }
 
   return json({ ok: true, orderId, total, lines, emailed });
 }

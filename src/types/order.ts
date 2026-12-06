@@ -11,6 +11,22 @@ export interface OrderPayload {
   customerPhone?: string;
   /** Honeypot: real visitors never fill this in. */
   website?: string;
+  /** Which ad / link brought the customer (utm_* and fbclid), saved with the order. */
+  attribution?: Attribution;
+  /** Meta click id cookie value (or one built from fbclid), only sent when the visitor accepted cookies. */
+  fbc?: string;
+}
+
+export interface Attribution {
+  utm_source?: string;
+  utm_medium?: string;
+  utm_campaign?: string;
+  utm_content?: string;
+  fbclid?: string;
+  /** ms timestamp of the ad click, used to build Meta's fbc value. */
+  fbclidAt?: number;
+  /** First page of the visit, e.g. "/?prigoda=bozic". */
+  landing?: string;
 }
 
 export interface OrderLine {

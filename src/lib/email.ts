@@ -53,6 +53,12 @@ ${
 </div>`;
 }
 
+/** "meta / paid / Bozic TEST / reel-baka-v2", or "" when the order did not come from a tagged link. */
+export function adSource(a?: OrderPayload["attribution"]) {
+  if (!a) return "";
+  return [a.utm_source, a.utm_medium, a.utm_campaign, a.utm_content].filter(Boolean).join(" / ");
+}
+
 /** E-mail to the owner's Gmail with the full brief. */
 export function ownerEmail({ orderId, order, lines, total, confirmUrl }: EmailInput) {
   const subject = `Nova narudžba ${orderId}: ${order.occasion || "pjesma"} za ${order.recipientName} (${formatPrice(total)})${order.express ? " | HITNO" : ""}`;
@@ -72,6 +78,8 @@ ${order.eventDate ? row("Datum proslave", formatDateHr(order.eventDate)) : ""}
 ${row("Kupac", esc(order.customerName || "(ime nije upisano)"))}
 ${row("E-mail", `<a href="mailto:${esc(order.customerEmail)}">${esc(order.customerEmail)}</a>`)}
 ${order.customerPhone ? row("Mobitel", `<a href="tel:${esc(order.customerPhone.replace(/\s/g, ""))}">${esc(order.customerPhone)}</a>`) : ""}
+${adSource(order.attribution) ? row("Oglas", esc(adSource(order.attribution))) : ""}
+${order.attribution?.landing ? row("Stranica", esc(order.attribution.landing)) : ""}
 </table>
 ${priceTable(lines, total)}
 <p style="font-size:12px;color:#7a6a5f;margin-top:16px">Odgovori na ovaj mail i odgovor ide izravno kupcu.</p>`,
@@ -85,6 +93,7 @@ ${priceTable(lines, total)}
     order.eventDate ? `Datum: ${formatDateHr(order.eventDate)}` : "",
     `Priča:\n${order.storyDetails}`,
     `Kupac: ${order.customerName || "(bez imena)"} <${order.customerEmail}> ${order.customerPhone ?? ""}`,
+    adSource(order.attribution) ? `Oglas: ${adSource(order.attribution)}` : "",
     `Ukupno: ${formatPrice(total)}`,
     `U Revolutu traži uplatu od ${formatPrice(total)} s opisom "${paymentNote(orderId)}".`,
     confirmUrl ? `Potvrdi uplatu: ${confirmUrl}` : "",

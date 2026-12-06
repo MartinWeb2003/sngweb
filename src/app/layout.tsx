@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans, Syne } from "next/font/google";
 import { formatPrice, siteConfig } from "@/config/site";
 import { JsonLd } from "@/components/JsonLd";
+import { Tracking } from "@/components/Tracking";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"], display: "swap" });
@@ -90,6 +91,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-dvh font-sans">
         <JsonLd data={organizationLd} />
         {children}
+        <Tracking />
       </body>
     </html>
   );

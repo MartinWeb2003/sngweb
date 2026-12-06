@@ -8,6 +8,8 @@ interface HeroProps {
   poster?: string;
   posterAlt?: string;
   bubbles?: [string, string];
+  /** Demo video played in the phone after a tap. */
+  video?: string;
   /** Very large type for short headlines (homepage); landing pages with long SEO headlines turn it off. */
   bigTitle?: boolean;
 }
@@ -23,6 +25,7 @@ export function Hero({
   poster = "/samples/hero-ivan.webp",
   posterAlt = "Primjer animirane video čestitke: obiteljski chat s tekstom rođendanske pjesme za Ivana",
   bubbles = ["Ivane, Ivane, sretan ti rođendan!", "Sto godina živio!"],
+  video = "/samples/rodendan-ivan.mp4",
   bigTitle = true,
 }: HeroProps) {
   return (
@@ -57,7 +60,7 @@ export function Hero({
           </div>
         </div>
 
-        <HeroVisual poster={poster} posterAlt={posterAlt} bubbles={bubbles} />
+        <HeroVisual poster={poster} posterAlt={posterAlt} bubbles={bubbles} video={video} />
       </div>
     </section>
   );

@@ -3,6 +3,7 @@ import { Mail } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { landings } from "@/config/landings";
 import { Logo } from "./Logo";
+import { CookieSettingsButton } from "./Tracking";
 
 function FacebookIcon() {
   return (
@@ -90,6 +91,9 @@ export function Footer() {
                 </Link>
               </li>
             ))}
+            <li>
+              <CookieSettingsButton className="inline-flex min-h-9 items-center text-left hover:text-white" />
+            </li>
           </ul>
         </nav>
       </div>

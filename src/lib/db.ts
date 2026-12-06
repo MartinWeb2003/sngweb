@@ -27,6 +27,35 @@ export interface OrderRow {
   customer_name: string | null;
   customer_email: string;
   customer_phone: string | null;
+  // From supabase/003_ads_tracking.sql (absent until that migration runs).
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  utm_content?: string | null;
+  fbclid?: string | null;
+  landing_page?: string | null;
+  tracking_consent?: boolean | null;
+  meta_fbp?: string | null;
+  meta_fbc?: string | null;
+  client_ip?: string | null;
+  client_ua?: string | null;
+  source_url?: string | null;
+}
+
+/** Ad attribution and Meta matching data saved with an order (columns from 003_ads_tracking.sql). */
+export interface OrderTracking {
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  utm_content: string | null;
+  fbclid: string | null;
+  landing_page: string | null;
+  tracking_consent: boolean;
+  meta_fbp: string | null;
+  meta_fbc: string | null;
+  client_ip: string | null;
+  client_ua: string | null;
+  source_url: string | null;
 }
 
 // Accepts both "https://x.supabase.co" and the REST URL "https://x.supabase.co/rest/v1/".
@@ -47,25 +76,40 @@ async function rest(path: string, init: RequestInit & { prefer?: string } = {}) 
 /** Strips the leading "#" used for display: "#PJ-8370" → "PJ-8370". */
 export const dbId = (orderId: string) => orderId.replace(/^#/, "");
 
-export async function insertOrder(orderId: string, o: OrderPayload, total: number): Promise<"ok" | "duplicate" | "error"> {
-  const res = await rest("orders", {
-    method: "POST",
-    prefer: "return=minimal",
-    body: JSON.stringify({
-      id: dbId(orderId),
-      total_eur: total,
-      video: o.video,
-      express: o.express,
-      recipient_name: o.recipientName,
-      story: o.storyDetails,
-      occasion: o.occasion || null,
-      music_style: o.musicStyle || null,
-      event_date: o.eventDate || null,
-      customer_name: o.customerName || null,
-      customer_email: o.customerEmail,
-      customer_phone: o.customerPhone || null,
-    }),
-  });
+export async function insertOrder(
+  orderId: string,
+  o: OrderPayload,
+  total: number,
+  tracking?: OrderTracking,
+): Promise<"ok" | "duplicate" | "error"> {
+  const base = {
+    id: dbId(orderId),
+    total_eur: total,
+    video: o.video,
+    express: o.express,
+    recipient_name: o.recipientName,
+    story: o.storyDetails,
+    occasion: o.occasion || null,
+    music_style: o.musicStyle || null,
+    event_date: o.eventDate || null,
+    customer_name: o.customerName || null,
+    customer_email: o.customerEmail,
+    customer_phone: o.customerPhone || null,
+  };
+  const post = (row: object) => rest("orders", { method: "POST", prefer: "return=minimal", body: JSON.stringify(row) });
+
+  let res = await post(tracking ? { ...base, ...tracking } : base);
+  // 003_ads_tracking.sql not run yet → PostgREST rejects the unknown columns. Save the order without them.
+  if (tracking && res.status === 400) {
+    const text = await res.text();
+    if (/column|PGRST204/i.test(text)) {
+      console.warn("[db] tracking columns missing, run supabase/003_ads_tracking.sql. Saving order without them.");
+      res = await post(base);
+    } else {
+      console.error("[db] insert failed:", res.status, text);
+      return "error";
+    }
+  }
   if (res.ok) return "ok";
   if (res.status === 409) return "duplicate";
   console.error("[db] insert failed:", res.status, await res.text());

@@ -6,6 +6,7 @@ import { ProductShowcase } from "./ProductShowcase";
 import { HowItWorks } from "./HowItWorks";
 import { OrderConfigurator } from "./OrderConfigurator";
 import { CtaSection } from "./CtaSection";
+import { Faq } from "./Faq";
 import { Footer } from "./Footer";
 
 export function landingMetadata(slug: string): Metadata {
@@ -44,12 +45,14 @@ export function LandingPage({ slug }: { slug: string }) {
           poster={l.poster}
           posterAlt={l.posterAlt}
           bubbles={l.bubbles}
+          video={l.poster.replace(/\.webp$/, ".mp4")}
           bigTitle={false}
         />
 
         <ProductShowcase highlight={l.product} />
         <HowItWorks />
         <OrderConfigurator defaultOccasion={l.defaultOccasion} defaultVideo={l.defaultVideo} />
+        <Faq />
         <CtaSection />
       </main>
       <Footer />

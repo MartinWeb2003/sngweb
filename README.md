@@ -64,3 +64,31 @@ Supabase. Moving a card out of "Čeka uplatu" confirms the payment and e-mails t
 2. Add the variables from `.env.example` (Resend, Supabase, `ORDER_CONFIRM_SECRET`, `NEXT_PUBLIC_SITE_URL`).
 3. In Resend, verify your domain so customer confirmation e-mails are delivered too (the test sender
    `onboarding@resend.dev` only reaches your own address; owner notifications still work).
+
+## Meta ads: Pixel, Conversions API, ad links
+
+1. Run `supabase/003_ads_tracking.sql` once in the Supabase SQL Editor (UTM + Meta matching columns).
+2. In Vercel set `NEXT_PUBLIC_META_PIXEL_ID` and `META_CAPI_ACCESS_TOKEN` (see `.env.example`), then redeploy.
+   While both are empty, the site shows no cookie banner and sends nothing to Meta.
+3. Visitors see a cookie banner ("Odbij" / "Prihvati"). Nothing from Meta loads before "Prihvati".
+   They can change their mind under "Postavke kolačića" in the footer or on `/privatnost`.
+
+Events (browser pixel + server Conversions API, same `event_id` so Meta counts each once):
+
+| Event | When | Value |
+| --- | --- | --- |
+| PageView | every page | |
+| ViewContent | the order section (`#narudzba`) scrolls into view | current total, EUR |
+| InitiateCheckout + Lead | order sent | order total, EUR |
+| Purchase | **you** mark the order paid: "Potvrdi uplatu" in the order e-mail, or drag the card out of "Čeka uplatu" on `/admin` | order total, EUR |
+
+revolut.me links cannot redirect the customer back to the site after paying, so there is no browser Purchase;
+the server sends it when you confirm the payment (only for customers who accepted cookies). Confirm within 7 days
+of the order, otherwise Meta rejects the event as too old.
+
+Ad links: `https://mojapjesma.eu/?prigoda=bozic&utm_source=meta&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}`.
+`prigoda` = `bozic | rodjendan | pozivnica | pitalica | tvrtke | ljubav | ostalo` picks the occasion, ticks the video and
+scrolls to the form. The `utm_*` values are saved with the order and shown in the order e-mail ("Oglas") and on `/admin`.
+
+Testing: put the `META_TEST_EVENT_CODE` from Events Manager → Test events in Vercel, open the site, accept cookies,
+send an order and watch the events arrive (browser and server, deduplicated). Delete the code afterwards.

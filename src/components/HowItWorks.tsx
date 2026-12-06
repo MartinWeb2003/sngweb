@@ -14,7 +14,7 @@ const steps = [
   },
   {
     icon: Mail,
-    title: "Stiže na tvoj Gmail",
+    title: "Stiže na tvoj e-mail",
     text: `Za ${siteConfig.delivery.standard} (ili ${siteConfig.delivery.express} uz hitnu izradu) dobivaš gotov MP3/MP4, spreman za puštanje na fešti ili slanje na WhatsApp.`,
   },
 ];

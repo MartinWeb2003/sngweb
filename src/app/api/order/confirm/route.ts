@@ -1,6 +1,8 @@
+import { after } from "next/server";
 import { dbEnabled, getOrder, markPaid } from "@/lib/db";
 import { paidEmail } from "@/lib/email";
 import { sendMail } from "@/lib/mail";
+import { sendPurchaseEvent } from "@/lib/purchase";
 import { verifyOrder } from "@/lib/sign";
 
 /**
@@ -21,6 +23,8 @@ export async function POST(req: Request) {
     const existing = await getOrder(id);
     return back(existing && existing.status !== "ceka_uplatu" ? "vec" : "greska");
   }
+
+  after(() => sendPurchaseEvent(row));
 
   const mail = paidEmail({
     orderId: `#${row.id}`,

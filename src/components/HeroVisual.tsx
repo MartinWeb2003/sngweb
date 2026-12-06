@@ -1,13 +1,15 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef } from "react";
-import { MessageCircle, Music2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { MessageCircle, Music2, Play } from "lucide-react";
 
 interface Props {
   poster: string;
   posterAlt: string;
   bubbles: [string, string];
+  /** Demo video for the phone. Mounted only after a tap (media never loads on first paint). */
+  video?: string;
 }
 
 /**
@@ -15,8 +17,9 @@ interface Props {
  * scroll moves each layer at its own speed, the pointer tilts them on desktop.
  * Layers read CSS variables (--sy scroll offset, --px/--py pointer offset) so React never re-renders.
  */
-export function HeroVisual({ poster, posterAlt, bubbles }: Props) {
+export function HeroVisual({ poster, posterAlt, bubbles, video }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
@@ -70,12 +73,34 @@ export function HeroVisual({ poster, posterAlt, bubbles }: Props) {
         <div className="animate-phone-in rounded-[2.5rem] bg-ink p-2.5 shadow-[0_30px_60px_-20px_rgba(27,21,18,0.55)]">
           <div className="relative aspect-[9/16] overflow-hidden rounded-[2rem] bg-night">
             <Image src={poster} alt={posterAlt} fill priority sizes="300px" className="object-cover" />
+            {video &&
+              (playing ? (
+                <video
+                  src={video}
+                  poster={poster}
+                  autoPlay
+                  controls
+                  playsInline
+                  className="absolute inset-0 size-full bg-night object-cover"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPlaying(true)}
+                  className="group absolute inset-0 flex items-end justify-center pb-8"
+                  aria-label="Pusti primjer pjesme s videom"
+                >
+                  <span className="inline-flex min-h-12 items-center gap-2 rounded-full bg-coral px-5 font-semibold text-white shadow-[0_8px_24px_-6px_rgba(0,0,0,0.6)] transition group-hover:bg-coral-dark">
+                    <Play className="size-5 fill-current" aria-hidden="true" /> Poslušaj primjer
+                  </span>
+                </button>
+              ))}
           </div>
         </div>
       </div>
 
       <Notification
-        className="-left-4 top-16 sm:-left-20"
+        className={`-left-4 top-16 sm:-left-20 ${playing ? "pointer-events-none opacity-0" : ""}`}
         style={layer(-0.2, 34, -3)}
         enter="animate-notif-left [animation-delay:700ms]"
         app="WhatsApp"
@@ -83,7 +108,7 @@ export function HeroVisual({ poster, posterAlt, bubbles }: Props) {
         text={bubbles[0]}
       />
       <Notification
-        className="-right-4 bottom-28 sm:-right-16"
+        className={`-right-4 bottom-28 sm:-right-16 ${playing ? "pointer-events-none opacity-0" : ""}`}
         style={layer(-0.3, 46, 3)}
         enter="animate-notif-right [animation-delay:1250ms]"
         app="Viber"
@@ -104,7 +129,7 @@ function Notification(props: {
   text: string;
 }) {
   return (
-    <div className={`absolute w-[14rem] will-change-transform ${props.className}`} style={props.style}>
+    <div className={`absolute w-[14rem] transition-opacity will-change-transform ${props.className}`} style={props.style}>
       <div className={`flex gap-3 rounded-2xl border border-line bg-white/95 p-3 shadow-[0_16px_32px_-12px_rgba(27,21,18,0.35)] backdrop-blur ${props.enter}`}>
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-coral text-white">
           <MessageCircle className="size-5" />

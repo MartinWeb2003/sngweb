@@ -1,7 +1,9 @@
+import { after } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
 import { dbEnabled, getOrder, updateStatus } from "@/lib/db";
 import { paidEmail } from "@/lib/email";
 import { sendMail } from "@/lib/mail";
+import { sendPurchaseEvent } from "@/lib/purchase";
 import { isStatus } from "@/lib/status";
 
 /**
@@ -30,6 +32,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   let emailed = false;
   if (prev.status === "ceka_uplatu" && row.status !== "ceka_uplatu") {
+    after(() => sendPurchaseEvent(row));
     emailed = await sendMail({
       to: row.customer_email,
       ...paidEmail({

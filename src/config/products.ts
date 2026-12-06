@@ -77,3 +77,19 @@ export const products: Product[] = [
     preset: { occasion: "Godišnjica / Ljubav", video: true },
   },
 ];
+
+/**
+ * Ad links: /?prigoda=<slug> pre-fills the order form like that card's "Naruči" button (occasion + video)
+ * and scrolls to it. Example: https://mojapjesma.eu/?prigoda=bozic
+ */
+export const PRIGODA_PARAM = "prigoda";
+const byId = (id: ProductId) => products.find((p) => p.id === id)!.preset;
+export const prigodaPresets: Record<string, PreselectDetail> = {
+  bozic: byId("bozic"),
+  rodjendan: byId("rodendan"),
+  pozivnica: byId("pozivnica"),
+  pitalica: byId("kumstvo"),
+  tvrtke: byId("tvrtke"),
+  ljubav: byId("ljubav"),
+  ostalo: { occasion: "Ostalo", video: true },
+};

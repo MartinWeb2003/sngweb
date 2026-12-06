@@ -346,6 +346,8 @@ function Detail({
     ["Datum proslave", o.event_date ? formatDateHr(o.event_date) : null],
     ["Kupac", o.customer_name],
     ["Mobitel", o.customer_phone],
+    ["Oglas", [o.utm_source, o.utm_medium, o.utm_campaign, o.utm_content].filter(Boolean).join(" / ") || null],
+    ["Stranica", o.landing_page],
     ["Naručeno", now ? fmt(o.created_at) : null],
     ["Plaćeno", now ? fmt(o.paid_at) : null],
     ["U izradi od", now ? fmt(o.started_at) : null],

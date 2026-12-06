@@ -4,6 +4,7 @@ import { ProductShowcase } from "@/components/ProductShowcase";
 import { HowItWorks } from "@/components/HowItWorks";
 import { OrderConfigurator } from "@/components/OrderConfigurator";
 import { CtaSection } from "@/components/CtaSection";
+import { Faq } from "@/components/Faq";
 import { Footer } from "@/components/Footer";
 
 export default function HomePage() {
@@ -15,6 +16,7 @@ export default function HomePage() {
         <ProductShowcase />
         <HowItWorks />
         <OrderConfigurator />
+        <Faq />
         <CtaSection />
       </main>
       <Footer />

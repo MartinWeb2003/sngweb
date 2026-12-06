@@ -50,3 +50,6 @@ export function formatDateHr(iso?: string) {
   const [y, m, d] = iso.split("-");
   return `${Number(d)}. ${Number(m)}. ${y}.`;
 }
+
+/** Meta event ids for order events, shared by the browser pixel and the Conversions API so Meta counts each once. */
+export const orderEventId = (kind: "ic" | "lead" | "purchase", orderId: string) => `${kind}.${orderId.replace(/^#/, "")}`;

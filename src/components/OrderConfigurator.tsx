@@ -3,7 +3,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check, CheckCircle2, ChevronDown, Copy, CreditCard, ExternalLink, Loader2, Mail, Plus, ShieldCheck, Video, Zap } from "lucide-react";
 import { formatPrice, musicStyles, occasions, paymentNote, revolutPayUrl, siteConfig } from "@/config/site";
-import { isoDay, orDefault, priceLines, totalOf, validateOrder, type FieldErrors } from "@/lib/order";
+import { prigodaPresets, PRIGODA_PARAM } from "@/config/products";
+import { getAttribution } from "@/lib/attribution";
+import { CONSENT_EVENT } from "@/lib/consent";
+import { currentFbc, trackEvent, trackingAllowed } from "@/lib/meta-pixel";
+import { isoDay, orderEventId, orDefault, priceLines, totalOf, validateOrder, type FieldErrors } from "@/lib/order";
 import { PRESELECT_EVENT } from "@/lib/preselect";
 import type { OrderLine, OrderPayload, OrderResponse, PreselectDetail } from "@/types/order";
 
@@ -74,6 +78,55 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
     return () => window.removeEventListener(PRESELECT_EVENT, onPreselect);
   }, []);
 
+  // Ad links: ?prigoda=bozic etc. pre-fill the form like the card's "Naruči" button, then scroll to it.
+  useEffect(() => {
+    const slug = new URLSearchParams(window.location.search).get(PRIGODA_PARAM)?.toLowerCase();
+    const preset = slug ? prigodaPresets[slug] : undefined;
+    if (!preset) return;
+    // Same path as a card's "Naruči" button: the preselect listener above fills the form.
+    window.dispatchEvent(new CustomEvent<PreselectDetail>(PRESELECT_EVENT, { detail: preset }));
+    // Wait for layout (fonts, the opened panel) so the scroll lands on the section.
+    const t = window.setTimeout(() => document.getElementById("narudzba")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  // Meta "ViewContent": once per page view, when the order section scrolls into view.
+  const viewedRef = useRef(false);
+  const totalRef = useRef(total);
+  useEffect(() => {
+    totalRef.current = total;
+  }, [total]);
+  useEffect(() => {
+    const el = document.getElementById("narudzba");
+    if (!el || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (viewedRef.current || !entries.some((e) => e.isIntersecting)) return;
+        if (!trackingAllowed()) return; // no consent (yet): nothing is sent
+        viewedRef.current = true;
+        trackEvent(
+          "ViewContent",
+          { content_name: "Narudžba pjesme", content_type: "product", content_ids: ["pjesma"], value: totalRef.current, currency: "EUR" },
+          { capi: true },
+        );
+        io.disconnect();
+      },
+      { threshold: 0.15 },
+    );
+    io.observe(el);
+    // Accepting cookies while the form is already on screen: observing again re-checks visibility.
+    const recheck = () => {
+      if (viewedRef.current) return;
+      io.unobserve(el);
+      io.observe(el);
+    };
+    window.addEventListener(CONSENT_EVENT, recheck);
+    return () => {
+      io.disconnect();
+      window.removeEventListener(CONSENT_EVENT, recheck);
+    };
+  }, []);
+
   const scrollToCard = () => cardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const showErrors = (e: FieldErrors) => {
@@ -97,10 +150,23 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
       const res = await fetch("/api/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(order),
+        body: JSON.stringify({ ...order, attribution: getAttribution(), fbc: trackingAllowed() ? currentFbc() : undefined }),
       });
       const data = (await res.json()) as OrderResponse;
       if (data.ok) {
+        // Same event ids as the server's Conversions API copies (sent from /api/order), so Meta counts each once.
+        if (data.total > 0) {
+          const params = {
+            value: data.total,
+            currency: "EUR",
+            content_type: "product",
+            content_ids: [order.video ? "pjesma-video" : "pjesma"],
+            content_category: order.occasion || "Ostalo",
+            num_items: 1,
+          };
+          trackEvent("InitiateCheckout", params, { eventId: orderEventId("ic", data.orderId) });
+          trackEvent("Lead", params, { eventId: orderEventId("lead", data.orderId) });
+        }
         setDone(data);
         scrollToCard();
       } else {
