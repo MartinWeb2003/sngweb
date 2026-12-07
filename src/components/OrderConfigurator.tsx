@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Check, CheckCircle2, ChevronDown, Copy, CreditCard, ExternalLink, Loader2, Mail, Plus, ShieldCheck, Video, Zap } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, Mail, Plus, ShieldCheck, Video, Zap } from "lucide-react";
 import { formatPrice, musicStyles, occasions, paymentNote, revolutPayUrl, siteConfig } from "@/config/site";
 import { prigodaPresets, PRIGODA_PARAM } from "@/config/products";
 import { getAttribution } from "@/lib/attribution";
 import { CONSENT_EVENT } from "@/lib/consent";
 import { currentFbc, trackEvent, trackingAllowed } from "@/lib/meta-pixel";
 import { isoDay, orderEventId, orDefault, priceLines, totalOf, validateOrder, type FieldErrors } from "@/lib/order";
+import { savePending } from "@/lib/pending";
 import { PRESELECT_EVENT } from "@/lib/preselect";
 import type { OrderLine, OrderPayload, OrderResponse, PreselectDetail } from "@/types/order";
 
@@ -49,6 +50,14 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
   const [sending, setSending] = useState(false);
   const [serverError, setServerError] = useState("");
   const [done, setDone] = useState<Done | null>(null);
+  const [redirect, setRedirect] = useState<{ url: string; total: number } | null>(null);
+
+  // Back button from Revolut restores this page from cache: drop the overlay so the form is usable again.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => e.persisted && setRedirect(null);
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const lines = priceLines(order);
@@ -167,6 +176,15 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
           trackEvent("InitiateCheckout", params, { eventId: orderEventId("ic", data.orderId) });
           trackEvent("Lead", params, { eventId: orderEventId("lead", data.orderId) });
         }
+        if (data.total > 0) savePending({ orderId: data.orderId, total: data.total });
+        // Straight to payment: no "order confirmed" screen until they have actually paid.
+        // A short overlay shows the amount to type (Revolut can't pre-fill it) and gives the tracking calls time to leave.
+        if (siteConfig.paymentDetails.revolutLink && data.total > 0) {
+          const url = revolutPayUrl(data.orderId);
+          setRedirect({ url, total: data.total });
+          window.setTimeout(() => window.location.assign(url), REDIRECT_DELAY_MS);
+          return;
+        }
         setDone(data);
         scrollToCard();
       } else {
@@ -193,6 +211,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
 
   return (
     <section id="narudzba" className="bg-cream-2 py-20 md:py-28">
+      {redirect && <RedirectOverlay {...redirect} />}
       <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr]">
         <div className="lg:sticky lg:top-24 lg:self-start">
           <h2 className="font-display text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">{heading}</h2>
@@ -470,7 +489,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
                     </>
                   ) : (
                     <>
-                      Naruči pjesmu <ArrowRight className="size-5" />
+                      Naruči i plati <ArrowRight className="size-5" />
                     </>
                   )}
                 </button>
@@ -623,17 +642,21 @@ function Confirmation({ done, order, onReset }: { done: Done; order: OrderPayloa
   const showPayment = siteConfig.showPaymentDetailsOnConfirm && (methods.length > 0 || !!pd.revolutLink);
   const eta = order.express ? siteConfig.delivery.express : `za ${siteConfig.delivery.standard}`;
 
+  const payUrl = pd.revolutLink && done.total > 0 ? revolutPayUrl(done.orderId) : "";
+
   return (
     <div className="animate-rise p-6 sm:p-8" role="status" aria-live="polite">
       <div className="flex items-center gap-3">
         <CheckCircle2 className="size-10 shrink-0 text-emerald-600" />
         <div>
-          <h3 className="font-display text-2xl font-extrabold">Narudžba je zaprimljena!</h3>
+          <h3 className="font-display text-2xl font-extrabold">Još samo uplata!</h3>
           <p className="text-ink-soft">
-            Hvala{order.customerName ? `, ${order.customerName}` : ""}. Krećemo čim vidimo uplatu.
+            Narudžba {done.orderId} je spremljena. Krećemo s izradom čim platiš.
           </p>
         </div>
       </div>
+
+      {payUrl && <PayNow url={payUrl} total={done.total} />}
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl bg-cream p-4">
@@ -662,24 +685,8 @@ function Confirmation({ done, order, onReset }: { done: Done; order: OrderPayloa
       <div className="mt-6 rounded-2xl border border-line p-4 sm:p-5">
         {showPayment ? (
           <>
-            <h4 className="font-display text-lg font-bold">Plati i krećemo s izradom</h4>
-            {pd.revolutLink && (
-              <>
-                <a
-                  href={revolutPayUrl(done.orderId)}
-                  target="_blank"
-                  rel="noopener"
-                  className="mt-3 flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-coral px-6 text-base font-semibold text-white hover:bg-coral-dark"
-                >
-                  Plati {formatPrice(done.total)} <ExternalLink className="size-5" />
-                </a>
-                <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs text-ink-soft">
-                  <ShieldCheck className="size-4 shrink-0 text-emerald-600" />
-                  Kartica, Apple Pay ili Revolut. Sigurno, preko službenog Revolut linka.
-                </p>
-              </>
-            )}
-            <p className="mt-3 text-sm text-ink-soft">
+            <h4 className="font-display text-base font-bold">Plaćaš drugačije?</h4>
+            <p className="mt-1 text-sm text-ink-soft">
               Upiši iznos <b className="text-ink">{formatPrice(done.total)}</b>. Opis plaćanja s brojem narudžbe već je upisan, samo ga nemoj brisati:
             </p>
             <ul className="mt-3 space-y-2">
@@ -705,6 +712,72 @@ function Confirmation({ done, order, onReset }: { done: Done; order: OrderPayloa
       <button type="button" onClick={onReset} className="mt-6 min-h-11 text-sm font-semibold text-coral underline-offset-4 hover:underline">
         Naruči još jednu pjesmu
       </button>
+    </div>
+  );
+}
+
+const REDIRECT_DELAY_MS = 1800;
+
+/** Full-screen "taking you to payment" step between the form and Revolut. */
+function RedirectOverlay({ url, total }: { url: string; total: number }) {
+  return (
+    <div role="alertdialog" aria-live="assertive" className="fixed inset-0 z-[60] flex animate-rise items-center justify-center bg-ink/90 p-6 text-center text-white backdrop-blur-sm">
+      <div className="max-w-sm">
+        <Loader2 className="mx-auto size-8 animate-spin text-coral" />
+        <p className="mt-5 text-lg text-white/80">Otvaramo plaćanje. Na Revolut stranici upiši</p>
+        <p className="font-display text-6xl font-extrabold tracking-tight">{formatPrice(total)}</p>
+        <p className="mt-3 text-sm text-white/60">Opis s brojem narudžbe već je upisan, nemoj ga brisati.</p>
+        <a href={url} className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-coral px-6 font-semibold hover:bg-coral-dark">
+          Nastavi na plaćanje <ArrowRight className="size-5" />
+        </a>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The pay step. Impulse buyers leave if they have to think, so the payment page opens by itself after a
+ * short countdown (same tab, works on phones without popup blockers). "Ostani ovdje" stops it.
+ */
+const REDIRECT_SECONDS = 4;
+
+function PayNow({ url, total }: { url: string; total: number }) {
+  const [left, setLeft] = useState(REDIRECT_SECONDS);
+  const [stopped, setStopped] = useState(false);
+
+  useEffect(() => {
+    if (stopped) return;
+    const tick = window.setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);
+    const go = window.setTimeout(() => window.location.assign(url), REDIRECT_SECONDS * 1000);
+    return () => {
+      window.clearInterval(tick);
+      window.clearTimeout(go);
+    };
+  }, [stopped, url]);
+
+  return (
+    <div className="mt-6 rounded-2xl bg-coral/10 p-5 ring-2 ring-coral sm:p-6">
+      <p className="text-sm text-ink-soft">Na Revolut stranici upiši iznos</p>
+      <p className="font-display text-5xl font-extrabold tracking-tight text-ink">{formatPrice(total)}</p>
+      <p className="mt-1 text-sm text-ink-soft">Opis s brojem narudžbe već je upisan, nemoj ga brisati.</p>
+      <a
+        href={url}
+        className="mt-5 flex min-h-14 w-full animate-glow items-center justify-center gap-2 rounded-full bg-coral px-6 text-lg font-semibold text-white hover:bg-coral-dark"
+      >
+        Plati {formatPrice(total)} sada <ArrowRight className="size-5" />
+      </a>
+      <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs text-ink-soft">
+        <ShieldCheck className="size-4 shrink-0 text-emerald-600" />
+        Kartica, Apple Pay ili Revolut, preko službenog Revolut linka.
+      </p>
+      {!stopped && (
+        <p className="mt-3 text-center text-sm text-ink-soft" aria-live="polite">
+          Otvaramo plaćanje za {left}…{" "}
+          <button type="button" onClick={() => setStopped(true)} className="font-semibold text-ink underline underline-offset-2">
+            Ostani ovdje
+          </button>
+        </p>
+      )}
     </div>
   );
 }

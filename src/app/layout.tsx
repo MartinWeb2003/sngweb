@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans, Syne } from "next/font/google";
 import { formatPrice, siteConfig } from "@/config/site";
+import { PendingOrderBar } from "@/components/PendingOrderBar";
 import { JsonLd } from "@/components/JsonLd";
 import { Tracking } from "@/components/Tracking";
 import "./globals.css";
@@ -90,6 +91,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="hr" className={`${inter.variable} ${jakarta.variable} ${syne.variable} antialiased`}>
       <body className="min-h-dvh font-sans">
         <JsonLd data={organizationLd} />
+        <PendingOrderBar />
         {children}
         <Tracking />
       </body>

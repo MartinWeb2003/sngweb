@@ -125,16 +125,17 @@ function paymentBlock(orderId: string, total: number) {
 /** Confirmation copy sent to the customer. */
 export function customerEmail({ orderId, order, lines, total }: EmailInput) {
   const eta = order.express ? siteConfig.delivery.express : `za ${siteConfig.delivery.standard}`;
-  const subject = `Primili smo tvoju narudžbu ${orderId}`;
+  const subject = `Još samo uplata: ${formatPrice(total)} za pjesmu (${orderId})`;
   const html = shell(
-    `Hvala${order.customerName ? `, ${esc(order.customerName)}` : ""}!`,
-    `<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Primili smo narudžbu <b>${esc(orderId)}</b>: pjesma za <b>${esc(order.recipientName)}</b> (${esc(orDefault(order.occasion))}, stil ${esc(orDefault(order.musicStyle))}). Gotov${order.video ? " MP3 i MP4 stižu" : " MP3 stiže"} na ovaj e-mail ${eta} od uplate.</p>
+    `Još samo uplata${order.customerName ? `, ${esc(order.customerName)}` : ""}`,
+    `<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Tvoja narudžba <b>${esc(orderId)}</b> čeka uplatu: pjesma za <b>${esc(order.recipientName)}</b> (${esc(orDefault(order.occasion))}, stil ${esc(orDefault(order.musicStyle))}). Gotov${order.video ? " MP3 i MP4 stižu" : " MP3 stiže"} na ovaj e-mail ${eta} od uplate. S izradom krećemo čim platiš.</p>
+<div style="margin:0 0 16px">${paymentBlock(orderId, total)}</div>
 ${priceTable(lines, total)}
-<div style="margin-top:16px">${paymentBlock(orderId, total)}</div>
 <p style="font-size:14px;line-height:1.55;margin-top:16px">Želiš nešto dodati u priču? Samo odgovori na ovaj mail.</p>
 <p style="font-size:14px;margin-top:16px">Pozdrav,<br>${esc(siteConfig.brandName)}</p>`,
   );
-  const text = `Hvala${order.customerName ? `, ${order.customerName}` : ""}! Primili smo narudžbu ${orderId} (pjesma za ${order.recipientName}). Ukupno: ${formatPrice(total)}. Odgovori na ovaj mail ako želiš nešto dodati.`;
+  const pay = siteConfig.paymentDetails.revolutLink ? ` Plati ovdje: ${revolutPayUrl(orderId)} (upiši ${formatPrice(total)}, opis je već upisan).` : "";
+  const text = `Tvoja narudžba ${orderId} (pjesma za ${order.recipientName}) čeka uplatu od ${formatPrice(total)}.${pay} S izradom krećemo čim platiš. Odgovori na ovaj mail ako želiš nešto dodati.`;
   return { subject, html, text };
 }
 
