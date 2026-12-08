@@ -12,7 +12,10 @@ import { priceLines } from "./order";
 
 export const stripeEnabled = () => !!process.env.STRIPE_SECRET_KEY;
 export type PaymentProvider = "stripe" | "revolut";
-export const paymentProvider = (): PaymentProvider => (stripeEnabled() ? "stripe" : "revolut");
+export const paymentProvider = (): PaymentProvider =>
+  stripeEnabled() && siteConfig.checkout === "stripe" ? "stripe" : "revolut";
+/** Customers are sent to Stripe Checkout (key set and siteConfig.checkout is "stripe"). */
+export const stripeCheckout = () => paymentProvider() === "stripe";
 
 let client: Stripe | null = null;
 export const stripe = () => (client ??= new Stripe(process.env.STRIPE_SECRET_KEY!));

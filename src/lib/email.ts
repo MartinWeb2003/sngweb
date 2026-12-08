@@ -1,7 +1,7 @@
 import { formatPrice, paymentNote, recipientLine, revolutPayUrl, siteConfig } from "@/config/site";
 import type { OrderLine, OrderPayload } from "@/types/order";
 import { confirmEnabled, payLinkUrl } from "./sign";
-import { stripeEnabled } from "./stripe";
+import { stripeCheckout } from "./stripe";
 import { formatDateHr, orDefault } from "./order";
 
 const esc = (s: string) =>
@@ -45,7 +45,7 @@ function matchBlock(orderId: string, order: OrderPayload, total: number, confirm
   return `<div style="border:2px solid #ef5a3c;border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:14px;line-height:1.55">
 <div style="font-weight:700;margin-bottom:6px">Kako prepoznati uplatu</div>
 ${
-  stripeEnabled()
+  stripeCheckout()
     ? `Kartično plaćanje preko Stripea označi narudžbu plaćenom samo od sebe. Ako kupac plati Revolutom, traži <b>${formatPrice(total)}</b> s opisom <b>${esc(paymentNote(orderId))}</b>.<br>`
     : `U Revolutu traži uplatu od <b>${formatPrice(total)}</b> s opisom <b>${esc(paymentNote(orderId))}</b>.<br>`
 }
@@ -111,7 +111,7 @@ ${priceTable(lines, total)}
 
 /** Plain-text version of the pay link. */
 function payTextLine(orderId: string, total: number) {
-  if (stripeEnabled() && confirmEnabled()) return ` Plati ovdje: ${payLinkUrl(orderId)}`;
+  if (stripeCheckout() && confirmEnabled()) return ` Plati ovdje: ${payLinkUrl(orderId)}`;
   return siteConfig.paymentDetails.revolutLink ? ` Plati ovdje: ${revolutPayUrl(orderId)} (upiši ${formatPrice(total)}, opis je već upisan).` : "";
 }
 
@@ -126,7 +126,7 @@ function stripeBlock(orderId: string, total: number) {
 }
 
 function paymentBlock(orderId: string, total: number) {
-  if (stripeEnabled() && confirmEnabled()) return stripeBlock(orderId, total);
+  if (stripeCheckout() && confirmEnabled()) return stripeBlock(orderId, total);
   const pd = siteConfig.paymentDetails;
   const rows = [
     pd.iban && row("IBAN", `<b>${esc(pd.iban)}</b>`),
@@ -167,7 +167,7 @@ export function reminderEmail({ orderId, order, total, step }: { orderId: string
 <p style="font-size:14px;margin-top:16px">Pozdrav,<br>${esc(siteConfig.brandName)}</p>`,
   );
   const pay = payTextLine(orderId, total);
-  const text = `Narudžba ${orderId} (pjesma za ${order.recipientName}) čeka uplatu od ${formatPrice(total)}.${pay} ${stripeEnabled() ? "" : recipientLine()} Pitanja? Odgovori na ovaj mail.`;
+  const text = `Narudžba ${orderId} (pjesma za ${order.recipientName}) čeka uplatu od ${formatPrice(total)}.${pay} ${stripeCheckout() ? "" : recipientLine()} Pitanja? Odgovori na ovaj mail.`;
   return { subject, html, text };
 }
 

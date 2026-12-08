@@ -50,6 +50,11 @@ export const siteConfig = {
    * Payment rows with an empty value are hidden; if all are empty the "we'll e-mail you" text is shown.
    */
   showPaymentDetailsOnConfirm: true as boolean,
+  /**
+   * Which checkout customers get: "stripe" (card, Apple Pay, Google Pay; needs STRIPE_SECRET_KEY)
+   * or "revolut" (revolut.me link). Stripe webhooks keep working either way for checkouts already opened.
+   */
+  checkout: "revolut" as "stripe" | "revolut",
   paymentDetails: {
     iban: "", // e.g. "HR12 3456 7890 1234 5678 9"
     recipient: "", // name of the account holder

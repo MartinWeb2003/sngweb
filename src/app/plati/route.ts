@@ -1,7 +1,7 @@
 import { revolutPayUrl, siteConfig } from "@/config/site";
 import { dbEnabled, getOrder } from "@/lib/db";
 import { verifyPay } from "@/lib/sign";
-import { createCheckout, stripeEnabled } from "@/lib/stripe";
+import { createCheckout, stripeCheckout } from "@/lib/stripe";
 
 /**
  * Lasting pay link from e-mails and the "čeka uplatu" bar. Stripe sessions expire after a day, so this
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   if (!row) return Response.redirect(home, 303);
   if (row.status !== "ceka_uplatu") return Response.redirect(new URL(`/hvala?id=${encodeURIComponent(row.id)}`, siteConfig.siteUrl), 303);
 
-  const url = stripeEnabled()
+  const url = stripeCheckout()
     ? await createCheckout({
         orderId: row.id,
         recipientName: row.recipient_name,
