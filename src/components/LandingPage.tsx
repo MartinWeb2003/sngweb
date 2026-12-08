@@ -1,3 +1,4 @@
+import { paymentProvider } from "@/lib/stripe";
 import type { Metadata } from "next";
 import { getLanding } from "@/config/landings";
 import { Navbar } from "./Navbar";
@@ -51,7 +52,7 @@ export function LandingPage({ slug }: { slug: string }) {
 
         <ProductShowcase highlight={l.product} />
         <HowItWorks />
-        <OrderConfigurator defaultOccasion={l.defaultOccasion} defaultVideo={l.defaultVideo} />
+        <OrderConfigurator checkout={paymentProvider()} defaultOccasion={l.defaultOccasion} defaultVideo={l.defaultVideo} />
         <Faq />
         <CtaSection />
       </main>

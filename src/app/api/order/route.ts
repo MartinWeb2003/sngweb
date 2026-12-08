@@ -1,9 +1,10 @@
 import { after } from "next/server";
-import { siteConfig } from "@/config/site";
-import { customerEmail, ownerEmail } from "@/lib/email";
-import { dbEnabled, insertOrder, type OrderTracking } from "@/lib/db";
-import { sendMail, ownerAddress } from "@/lib/mail";
-import { confirmEnabled, confirmUrl } from "@/lib/sign";
+import { revolutPayUrl, siteConfig } from "@/config/site";
+import { customerEmail, ownerEmail, reminderEmail } from "@/lib/email";
+import { dbEnabled, insertOrder, saveReminderIds, type OrderTracking } from "@/lib/db";
+import { canCancelMails, cancelMails, scheduleMail, sendMail, ownerAddress } from "@/lib/mail";
+import { confirmEnabled, confirmUrl, payLinkUrl } from "@/lib/sign";
+import { createCheckout, paymentProvider } from "@/lib/stripe";
 import { requestContext, sendCapiEvent } from "@/lib/meta-capi";
 import { orderEventId, priceLines, totalOf, validateOrder } from "@/lib/order";
 import type { OrderPayload, OrderResponse } from "@/types/order";
@@ -44,6 +45,28 @@ function trackingFor(req: Request, raw: Record<string, unknown>): OrderTracking 
     client_ua: ctx.consent ? str(ctx.ua, 500) || null : null,
     source_url: ctx.consent ? str(req.headers.get("referer"), 500) || null : null,
   };
+}
+
+/** "Please pay" reminders: an hour after the order, then the next day. */
+const REMINDER_DELAYS_MS = [60 * 60_000, 24 * 60 * 60_000];
+
+/**
+ * Schedules the reminder e-mails and stores their ids on the order. If the ids can't be stored the
+ * reminders are cancelled again: a reminder we can't cancel would reach people who already paid.
+ */
+async function scheduleReminders(orderId: string, order: OrderPayload, total: number) {
+  if (!(await canCancelMails())) return;
+  const ids = (
+    await Promise.all(
+      REMINDER_DELAYS_MS.map((ms, i) =>
+        scheduleMail(
+          { to: order.customerEmail, replyTo: ownerAddress(), ...reminderEmail({ orderId, order, total, step: (i + 1) as 1 | 2 }) },
+          new Date(Date.now() + ms),
+        ),
+      ),
+    )
+  ).filter((id): id is string => !!id);
+  if (ids.length && !(await saveReminderIds(orderId, ids))) await cancelMails(ids);
 }
 
 const json = (body: OrderResponse, status = 200) => Response.json(body, { status });
@@ -134,6 +157,9 @@ export async function POST(req: Request) {
   // it only reaches your own address until you verify a domain, so a failure here is not fatal.
   const emailed = await sendMail({ to: order.customerEmail, replyTo: ownerAddress(), ...customer });
 
+  // Only for stored orders: paying is what cancels them, and that needs the order in the database.
+  if (stored && emailed && total > 0) after(() => scheduleReminders(orderId, order, total));
+
   // Meta Conversions API: same event ids as the browser pixel fires on the confirmation screen.
   if (tracking.tracking_consent) {
     const ctx = {
@@ -159,5 +185,20 @@ export async function POST(req: Request) {
     );
   }
 
-  return json({ ok: true, orderId, total, lines, emailed });
+  // Payment: a Stripe Checkout with the exact amount, or the revolut.me link while Stripe isn't set up.
+  const provider = paymentProvider();
+  const payLink = stored && confirmEnabled() ? payLinkUrl(orderId) : revolutPayUrl(orderId);
+  let payUrl = revolutPayUrl(orderId);
+  if (provider === "stripe") {
+    payUrl =
+      (await createCheckout({
+        orderId,
+        recipientName: order.recipientName,
+        customerEmail: order.customerEmail,
+        video: order.video,
+        express: order.express,
+      })) ?? payLink;
+  }
+
+  return json({ ok: true, orderId, total, lines, emailed, payUrl, payLink: provider === "stripe" ? payLink : revolutPayUrl(orderId), provider });
 }

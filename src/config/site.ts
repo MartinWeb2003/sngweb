@@ -6,6 +6,8 @@ interface PaymentDetails {
   revolutTag: string;
   /** revolut.me payment link; shown as a "Plati Revolutom" button after the order is sent. */
   revolutLink: string;
+  /** Name the payer sees on the Revolut page. Shown up front so it doesn't look like paying a stranger. */
+  revolutName: string;
 }
 
 /**
@@ -54,6 +56,7 @@ export const siteConfig = {
     keksPayPhone: "", // e.g. "091 234 5678"
     revolutTag: "@pjesmar",
     revolutLink: "https://revolut.me/pjesmar",
+    revolutName: "Martin B.",
   } as PaymentDetails,
   /** Prefix of generated order IDs (#PJ-2048). */
   orderPrefix: "PJ",
@@ -78,6 +81,12 @@ export const musicStyles = [
   "Dječja pjesmica",
   "Moderni Jingle",
 ] as const;
+
+/** "Na Revolutu će pisati Martin B., to smo mi iz moja pjesma." (empty when no name is set) */
+export const recipientLine = () => {
+  const n = siteConfig.paymentDetails.revolutName;
+  return n ? `Na Revolutu će pisati ${n}, to smo mi iz ${siteConfig.brandName}.` : "";
+};
 
 /** Payment note for an order, e.g. "PJ-2048 NE BRISATI". The ID is how we match the payment to the order. */
 export const paymentNote = (orderId: string) => `${orderId.replace(/^#/, "")} NE BRISATI`;

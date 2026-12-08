@@ -40,7 +40,7 @@ export function PendingOrderBar() {
           Tvoja narudžba <b>{id}</b> čeka uplatu. Krećemo s izradom čim platiš.
         </p>
         <a
-          href={revolutPayUrl(order.orderId)}
+          href={order.payLink || revolutPayUrl(order.orderId)}
           className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-coral px-4 text-sm font-semibold hover:bg-coral-dark"
         >
           Plati {formatPrice(order.total)} <ArrowRight className="size-4" />

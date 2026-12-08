@@ -40,6 +40,8 @@ export interface OrderRow {
   client_ip?: string | null;
   client_ua?: string | null;
   source_url?: string | null;
+  // From supabase/004_payment_reminders.sql: ids of the scheduled "please pay" e-mails.
+  reminder_ids?: string[] | null;
 }
 
 /** Ad attribution and Meta matching data saved with an order (columns from 003_ads_tracking.sql). */
@@ -181,4 +183,14 @@ export async function updateStatus(prev: OrderRow, status: OrderStatus): Promise
   }
   const rows = (await res.json()) as OrderRow[];
   return rows[0] ?? null;
+}
+
+/** Remembers the scheduled reminder e-mails of an order, so they can be cancelled once it is paid. */
+export async function saveReminderIds(id: string, ids: string[]): Promise<boolean> {
+  const res = await rest(`orders?id=eq.${encodeURIComponent(dbId(id))}`, {
+    method: "PATCH",
+    body: JSON.stringify({ reminder_ids: ids }),
+  });
+  if (!res.ok) console.error("[db] saving reminder ids failed:", res.status, await res.text());
+  return res.ok;
 }

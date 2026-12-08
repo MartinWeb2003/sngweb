@@ -35,7 +35,18 @@ export interface OrderLine {
 }
 
 export type OrderResponse =
-  | { ok: true; orderId: string; total: number; lines: OrderLine[]; emailed: boolean }
+  | {
+      ok: true;
+      orderId: string;
+      total: number;
+      lines: OrderLine[];
+      emailed: boolean;
+      /** Where to send the buyer right now (Stripe Checkout or revolut.me). */
+      payUrl?: string;
+      /** Lasting pay link for later (the "čeka uplatu" bar). */
+      payLink?: string;
+      provider?: "stripe" | "revolut";
+    }
   | { ok: false; error: string; fields?: Partial<Record<keyof OrderPayload, string>> };
 
 /** Payload of the "mp:preselect" window event (pricing cards and samples → order form). */

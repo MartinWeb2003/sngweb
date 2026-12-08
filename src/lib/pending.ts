@@ -5,6 +5,8 @@
 export interface PendingOrder {
   orderId: string;
   total: number;
+  /** Lasting pay link from the server (Stripe via /plati, or revolut.me). */
+  payLink?: string;
   /** ms since epoch */
   at: number;
 }

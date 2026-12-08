@@ -1,3 +1,4 @@
+import { paymentProvider } from "@/lib/stripe";
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
 import { ProductShowcase } from "@/components/ProductShowcase";
@@ -15,7 +16,7 @@ export default function HomePage() {
         <Hero />
         <ProductShowcase />
         <HowItWorks />
-        <OrderConfigurator />
+        <OrderConfigurator checkout={paymentProvider()} />
         <Faq />
         <CtaSection />
       </main>

@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { dbEnabled, getOrder, markPaid } from "@/lib/db";
 import { paidEmail } from "@/lib/email";
-import { sendMail } from "@/lib/mail";
+import { cancelMails, sendMail } from "@/lib/mail";
 import { sendPurchaseEvent } from "@/lib/purchase";
 import { verifyOrder } from "@/lib/sign";
 
@@ -25,6 +25,8 @@ export async function POST(req: Request) {
   }
 
   after(() => sendPurchaseEvent(row));
+  // Paid: the scheduled "please pay" reminders must not go out.
+  await cancelMails(row.reminder_ids ?? []);
 
   const mail = paidEmail({
     orderId: `#${row.id}`,
