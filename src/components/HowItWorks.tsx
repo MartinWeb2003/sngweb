@@ -4,8 +4,11 @@ import { siteConfig } from "@/config/site";
 const steps = [
   {
     icon: PencilLine,
-    title: "Upiši ime i par riječi (1 min)",
-    text: "Za koga je pjesma i par riječi o njima. Želiš li video ili hitnu izradu, odabereš jednim klikom.",
+    title: siteConfig.orderMode === "manual" ? "Uplati i pošalji par riječi (2 min)" : "Upiši ime i par riječi (1 min)",
+    text:
+      siteConfig.orderMode === "manual"
+        ? "Odabereš paket, uplatiš iznos i pošalješ nam mail: za koga je pjesma i par riječi o toj osobi."
+        : "Za koga je pjesma i par riječi o njima. Želiš li video ili hitnu izradu, odabereš jednim klikom.",
   },
   {
     icon: Sparkles,

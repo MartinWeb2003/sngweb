@@ -6,6 +6,8 @@ import { Hero } from "./Hero";
 import { ProductShowcase } from "./ProductShowcase";
 import { HowItWorks } from "./HowItWorks";
 import { OrderConfigurator } from "./OrderConfigurator";
+import { OrderGuide } from "./OrderGuide";
+import { siteConfig } from "@/config/site";
 import { CtaSection } from "./CtaSection";
 import { Faq } from "./Faq";
 import { Footer } from "./Footer";
@@ -52,7 +54,11 @@ export function LandingPage({ slug }: { slug: string }) {
 
         <ProductShowcase highlight={l.product} />
         <HowItWorks />
-        <OrderConfigurator checkout={paymentProvider()} defaultOccasion={l.defaultOccasion} defaultVideo={l.defaultVideo} />
+        {siteConfig.orderMode === "form" ? (
+          <OrderConfigurator checkout={paymentProvider()} defaultOccasion={l.defaultOccasion} defaultVideo={l.defaultVideo} />
+        ) : (
+          <OrderGuide defaultOccasion={l.defaultOccasion} defaultVideo={l.defaultVideo} />
+        )}
         <Faq />
         <CtaSection />
       </main>

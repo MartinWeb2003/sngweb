@@ -2,6 +2,10 @@
 interface PaymentDetails {
   iban: string;
   recipient: string;
+  /** BIC/SWIFT of the IBAN's bank (Revolut: REVOLT21), shown with the bank transfer details. */
+  bic: string;
+  /** Bank name shown with the transfer details, e.g. "Revolut Bank UAB, Vilnius". */
+  bankName: string;
   keksPayPhone: string;
   revolutTag: string;
   /** revolut.me payment link; shown as a "Plati Revolutom" button after the order is sent. */
@@ -56,9 +60,16 @@ export const siteConfig = {
    * Without the chosen provider's keys the site uses Revolut. Webhooks stay on for checkouts already opened.
    */
   checkout: "stripe" as "stripe" | "paypal" | "revolut",
+  /**
+   * "manual": no order form; the order section explains how to pay (Revolut link or bank transfer to the IBAN)
+   * and e-mail the details (components/OrderGuide). "form": the order form with online checkout (OrderConfigurator).
+   */
+  orderMode: "manual" as "manual" | "form",
   paymentDetails: {
-    iban: "", // e.g. "HR12 3456 7890 1234 5678 9"
-    recipient: "", // name of the account holder
+    iban: "LT97 3250 0011 2361 4895", // your Revolut IBAN (Revolut app → Račun → Podaci o računu); the bank transfer box shows once this is set
+    recipient: "Martin Bogoje", // account holder name exactly as on the account (banks check it)
+    bic: "REVOLT21",
+    bankName: "Revolut Bank UAB, Vilnius (Litva)",
     keksPayPhone: "", // e.g. "091 234 5678"
     revolutTag: "@pjesmar",
     revolutLink: "https://revolut.me/pjesmar",

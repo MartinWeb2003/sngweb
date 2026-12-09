@@ -21,7 +21,10 @@ export const faqs = [
   },
   {
     q: "Kako se plaća?",
-    a: `Nakon narudžbe odmah dobivaš link za plaćanje preko službene Revolut stranice: karticom, Apple Payem ili Revolutom, bez registracije. Pjesma je ${formatPrice(p.baseSong)}, animirani video +${formatPrice(p.videoAddon)}. S izradom krećemo čim vidimo uplatu.`,
+    a:
+      siteConfig.orderMode === "manual"
+        ? `Uplatiš iznos Revolutom${siteConfig.paymentDetails.iban ? " ili običnom bankovnom uplatom na naš IBAN iz bilo koje banke" : ""}, s kodom narudžbe u opisu uplate, i pošalješ nam detalje na mail. Pjesma je ${formatPrice(p.baseSong)}, animirani video +${formatPrice(p.videoAddon)}. S izradom krećemo čim vidimo uplatu.`
+        : `Nakon narudžbe odmah dobivaš link za plaćanje preko službene Revolut stranice: karticom, Apple Payem ili Revolutom, bez registracije. Pjesma je ${formatPrice(p.baseSong)}, animirani video +${formatPrice(p.videoAddon)}. S izradom krećemo čim vidimo uplatu.`,
   },
 ];
 
