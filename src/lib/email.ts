@@ -1,7 +1,7 @@
 import { formatPrice, paymentNote, recipientLine, revolutPayUrl, siteConfig } from "@/config/site";
 import type { OrderLine, OrderPayload } from "@/types/order";
 import { confirmEnabled, payLinkUrl } from "./sign";
-import { stripeCheckout } from "./stripe";
+import { checkoutMethods, onlineCheckout } from "./checkout";
 import { formatDateHr, orDefault } from "./order";
 
 const esc = (s: string) =>
@@ -45,8 +45,8 @@ function matchBlock(orderId: string, order: OrderPayload, total: number, confirm
   return `<div style="border:2px solid #ef5a3c;border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:14px;line-height:1.55">
 <div style="font-weight:700;margin-bottom:6px">Kako prepoznati uplatu</div>
 ${
-  stripeCheckout()
-    ? `Kartično plaćanje preko Stripea označi narudžbu plaćenom samo od sebe. Ako kupac plati Revolutom, traži <b>${formatPrice(total)}</b> s opisom <b>${esc(paymentNote(orderId))}</b>.<br>`
+  onlineCheckout()
+    ? `Online plaćanje (Stripe ili PayPal) označi narudžbu plaćenom samo od sebe. Ako kupac plati Revolutom, traži <b>${formatPrice(total)}</b> s opisom <b>${esc(paymentNote(orderId))}</b>.<br>`
     : `U Revolutu traži uplatu od <b>${formatPrice(total)}</b> s opisom <b>${esc(paymentNote(orderId))}</b>.<br>`
 }
 Kupac: ${who}${esc(order.customerEmail)}
@@ -111,22 +111,22 @@ ${priceTable(lines, total)}
 
 /** Plain-text version of the pay link. */
 function payTextLine(orderId: string, total: number) {
-  if (stripeCheckout() && confirmEnabled()) return ` Plati ovdje: ${payLinkUrl(orderId)}`;
+  if (onlineCheckout() && confirmEnabled()) return ` Plati ovdje: ${payLinkUrl(orderId)}`;
   return siteConfig.paymentDetails.revolutLink ? ` Plati ovdje: ${revolutPayUrl(orderId)} (upiši ${formatPrice(total)}, opis je već upisan).` : "";
 }
 
-/** Stripe: one button to a fresh Checkout (amount filled in), with Revolut as a small alternative. */
+/** Stripe or PayPal: one button to a fresh checkout (amount filled in), with Revolut as a small alternative. */
 function stripeBlock(orderId: string, total: number) {
   const pd = siteConfig.paymentDetails;
   const alt = pd.revolutLink
     ? `<p style="font-size:12px;color:#7a6a5f;margin:10px 0 0">Imaš Revolut? Možeš platiti i na <a href="${esc(revolutPayUrl(orderId))}" style="color:#7a6a5f">revolut.me</a> (opis: ${esc(paymentNote(orderId))}).</p>`
     : "";
   return `<p style="margin:0 0 8px"><a href="${esc(payLinkUrl(orderId))}" style="display:inline-block;background:#ef5a3c;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Plati ${formatPrice(total)}</a></p>
-<p style="margin:0;font-size:12px;color:#7a6a5f">Kartica, Apple Pay ili Google Pay, sigurno preko Stripea. Iznos je već upisan.</p>${alt}`;
+<p style="margin:0;font-size:12px;color:#7a6a5f">${checkoutMethods()}. Iznos je već upisan.</p>${alt}`;
 }
 
 function paymentBlock(orderId: string, total: number) {
-  if (stripeCheckout() && confirmEnabled()) return stripeBlock(orderId, total);
+  if (onlineCheckout() && confirmEnabled()) return stripeBlock(orderId, total);
   const pd = siteConfig.paymentDetails;
   const rows = [
     pd.iban && row("IBAN", `<b>${esc(pd.iban)}</b>`),
@@ -167,7 +167,7 @@ export function reminderEmail({ orderId, order, total, step }: { orderId: string
 <p style="font-size:14px;margin-top:16px">Pozdrav,<br>${esc(siteConfig.brandName)}</p>`,
   );
   const pay = payTextLine(orderId, total);
-  const text = `Narudžba ${orderId} (pjesma za ${order.recipientName}) čeka uplatu od ${formatPrice(total)}.${pay} ${stripeCheckout() ? "" : recipientLine()} Pitanja? Odgovori na ovaj mail.`;
+  const text = `Narudžba ${orderId} (pjesma za ${order.recipientName}) čeka uplatu od ${formatPrice(total)}.${pay} ${onlineCheckout() ? "" : recipientLine()} Pitanja? Odgovori na ovaj mail.`;
   return { subject, html, text };
 }
 

@@ -4,7 +4,7 @@ import { customerEmail, ownerEmail, reminderEmail } from "@/lib/email";
 import { dbEnabled, insertOrder, saveReminderIds, type OrderTracking } from "@/lib/db";
 import { canCancelMails, cancelMails, scheduleMail, sendMail, ownerAddress } from "@/lib/mail";
 import { confirmEnabled, confirmUrl, payLinkUrl } from "@/lib/sign";
-import { createCheckout, paymentProvider } from "@/lib/stripe";
+import { openCheckout, paymentProvider } from "@/lib/checkout";
 import { requestContext, sendCapiEvent } from "@/lib/meta-capi";
 import { orderEventId, priceLines, totalOf, validateOrder } from "@/lib/order";
 import type { OrderPayload, OrderResponse } from "@/types/order";
@@ -185,13 +185,14 @@ export async function POST(req: Request) {
     );
   }
 
-  // Payment: a Stripe Checkout with the exact amount, or the revolut.me link while Stripe isn't set up.
+  // Payment: a Stripe or PayPal checkout with the exact amount, or the revolut.me link.
   const provider = paymentProvider();
+  const online = provider !== "revolut";
   const payLink = stored && confirmEnabled() ? payLinkUrl(orderId) : revolutPayUrl(orderId);
   let payUrl = revolutPayUrl(orderId);
-  if (provider === "stripe") {
+  if (online) {
     payUrl =
-      (await createCheckout({
+      (await openCheckout({
         orderId,
         recipientName: order.recipientName,
         customerEmail: order.customerEmail,
@@ -200,5 +201,5 @@ export async function POST(req: Request) {
       })) ?? payLink;
   }
 
-  return json({ ok: true, orderId, total, lines, emailed, payUrl, payLink: provider === "stripe" ? payLink : revolutPayUrl(orderId), provider });
+  return json({ ok: true, orderId, total, lines, emailed, payUrl, payLink: online ? payLink : revolutPayUrl(orderId), provider });
 }

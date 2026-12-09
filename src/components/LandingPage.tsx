@@ -1,4 +1,4 @@
-import { paymentProvider } from "@/lib/stripe";
+import { paymentProvider } from "@/lib/checkout";
 import type { Metadata } from "next";
 import { getLanding } from "@/config/landings";
 import { Navbar } from "./Navbar";

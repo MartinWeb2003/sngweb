@@ -41,11 +41,11 @@ export type OrderResponse =
       total: number;
       lines: OrderLine[];
       emailed: boolean;
-      /** Where to send the buyer right now (Stripe Checkout or revolut.me). */
+      /** Where to send the buyer right now (Stripe, PayPal or revolut.me). */
       payUrl?: string;
       /** Lasting pay link for later (the "čeka uplatu" bar). */
       payLink?: string;
-      provider?: "stripe" | "revolut";
+      provider?: "stripe" | "paypal" | "revolut";
     }
   | { ok: false; error: string; fields?: Partial<Record<keyof OrderPayload, string>> };
 

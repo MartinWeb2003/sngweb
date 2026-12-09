@@ -1,4 +1,4 @@
-import { paymentProvider } from "@/lib/stripe";
+import { paymentProvider } from "@/lib/checkout";
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
 import { ProductShowcase } from "@/components/ProductShowcase";

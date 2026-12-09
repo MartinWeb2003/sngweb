@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Where Stripe sends buyers after paying. Checks the session itself (and marks the order paid if the
+ * Where Stripe (and PayPal, via /api/paypal/return) sends buyers after paying. Checks the session itself (and marks the order paid if the
  * webhook hasn't yet), so the page never says "paid" for a payment that didn't happen.
  */
 export default async function ThanksPage({ searchParams }: PageProps<"/hvala">) {

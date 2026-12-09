@@ -1,0 +1,32 @@
+import { fulfillPaid } from "@/lib/fulfill";
+import { capturePaypalOrder, paypalEnabled, verifyPaypalWebhook } from "@/lib/paypal";
+
+/**
+ * PayPal → backup for buyers who close the tab before returning to the site. Register in PayPal Developer →
+ * your app → Webhooks: https://<domain>/api/paypal/webhook with CHECKOUT.ORDER.APPROVED and
+ * PAYMENT.CAPTURE.COMPLETED, then put the webhook's ID in PAYPAL_WEBHOOK_ID.
+ */
+interface Event {
+  event_type?: string;
+  resource?: { id?: string; custom_id?: string; status?: string };
+}
+
+export async function POST(req: Request) {
+  if (!paypalEnabled() || !process.env.PAYPAL_WEBHOOK_ID) return new Response("PayPal nije postavljen.", { status: 503 });
+  let event: Event;
+  try {
+    event = (await req.json()) as Event;
+  } catch {
+    return new Response("Neispravan zahtjev.", { status: 400 });
+  }
+  if (!(await verifyPaypalWebhook(req.headers, event))) return new Response("Neispravan potpis.", { status: 400 });
+
+  const r = event.resource ?? {};
+  if (event.event_type === "CHECKOUT.ORDER.APPROVED" && r.id) {
+    const res = await capturePaypalOrder(r.id);
+    if (res?.completed && res.orderId) await fulfillPaid(res.orderId);
+  } else if (event.event_type === "PAYMENT.CAPTURE.COMPLETED" && r.custom_id) {
+    await fulfillPaid(r.custom_id);
+  }
+  return new Response("ok");
+}

@@ -34,7 +34,7 @@ const EXTRA_FIELDS: (keyof OrderPayload)[] = ["occasion", "musicStyle", "eventDa
 
 interface Props {
   /** Which payment the server has set up (from paymentProvider()); only changes the copy. */
-  checkout?: "stripe" | "revolut";
+  checkout?: "stripe" | "paypal" | "revolut";
   defaultOccasion?: string;
   defaultVideo?: boolean;
   heading?: string;
@@ -52,7 +52,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
   const [sending, setSending] = useState(false);
   const [serverError, setServerError] = useState("");
   const [done, setDone] = useState<Done | null>(null);
-  const [redirect, setRedirect] = useState<{ url: string; total: number; stripe: boolean } | null>(null);
+  const [redirect, setRedirect] = useState<{ url: string; total: number; online: "stripe" | "paypal" | null } | null>(null);
 
   // Back button from Revolut restores this page from cache: drop the overlay so the form is usable again.
   useEffect(() => {
@@ -183,9 +183,9 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
         // A short overlay gives the tracking calls time to leave; for Revolut it also shows the amount to type.
         const url = data.payUrl ?? (siteConfig.paymentDetails.revolutLink ? revolutPayUrl(data.orderId) : "");
         if (url && data.total > 0) {
-          const stripe = data.provider === "stripe";
-          setRedirect({ url, total: data.total, stripe });
-          window.setTimeout(() => window.location.assign(url), stripe ? 900 : REDIRECT_DELAY_MS);
+          const online = data.provider === "stripe" || data.provider === "paypal" ? data.provider : null;
+          setRedirect({ url, total: data.total, online });
+          window.setTimeout(() => window.location.assign(url), online ? 900 : REDIRECT_DELAY_MS);
           return;
         }
         setDone(data);
@@ -224,7 +224,12 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
           <ul className="mt-6 space-y-3 text-ink-soft">
             {[
               { icon: Check, text: "Bez registracije" },
-              ...(checkout === "stripe"
+              ...(checkout === "paypal"
+                ? [
+                    { icon: CreditCard, text: "Plaćaš PayPalom ili karticom, bez PayPal računa" },
+                    { icon: ShieldCheck, text: "Sigurno plaćanje preko PayPala" },
+                  ]
+                : checkout === "stripe"
                 ? [
                     { icon: CreditCard, text: "Plaćaš karticom, Apple Payem ili Google Payem" },
                     { icon: ShieldCheck, text: "Sigurno plaćanje preko Stripea" },
@@ -729,15 +734,15 @@ function Confirmation({ done, order, onReset }: { done: Done; order: OrderPayloa
 const REDIRECT_DELAY_MS = 2800;
 
 /** Full-screen "taking you to payment" step between the form and Revolut. */
-function RedirectOverlay({ url, total, stripe }: { url: string; total: number; stripe: boolean }) {
-  if (stripe) {
+function RedirectOverlay({ url, total, online }: { url: string; total: number; online: "stripe" | "paypal" | null }) {
+  if (online) {
     return (
       <div role="alertdialog" aria-live="assertive" className="fixed inset-0 z-[60] flex animate-rise items-center justify-center bg-ink/90 p-6 text-center text-white backdrop-blur-sm">
         <div className="max-w-sm">
           <Loader2 className="mx-auto size-8 animate-spin text-coral" />
           <p className="mt-5 text-lg text-white/80">Otvaramo sigurno plaćanje</p>
           <p className="font-display text-6xl font-extrabold tracking-tight">{formatPrice(total)}</p>
-          <p className="mt-3 text-sm text-white/60">Kartica, Apple Pay ili Google Pay</p>
+          <p className="mt-3 text-sm text-white/60">{online === "paypal" ? "PayPal ili kartica" : "Kartica, Apple Pay ili Google Pay"}</p>
           <a href={url} className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-coral px-6 font-semibold hover:bg-coral-dark">
             Nastavi na plaćanje <ArrowRight className="size-5" />
           </a>

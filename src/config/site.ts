@@ -51,10 +51,11 @@ export const siteConfig = {
    */
   showPaymentDetailsOnConfirm: true as boolean,
   /**
-   * Which checkout customers get: "stripe" (card, Apple Pay, Google Pay; needs STRIPE_SECRET_KEY)
-   * or "revolut" (revolut.me link). Stripe webhooks keep working either way for checkouts already opened.
+   * Which checkout customers get: "paypal" (PayPal or card as guest; needs PAYPAL_CLIENT_ID/SECRET),
+   * "stripe" (card, Apple Pay, Google Pay; needs STRIPE_SECRET_KEY) or "revolut" (revolut.me link).
+   * Without the chosen provider's keys the site uses Revolut. Webhooks stay on for checkouts already opened.
    */
-  checkout: "revolut" as "stripe" | "revolut",
+  checkout: "stripe" as "stripe" | "paypal" | "revolut",
   paymentDetails: {
     iban: "", // e.g. "HR12 3456 7890 1234 5678 9"
     recipient: "", // name of the account holder
