@@ -65,9 +65,11 @@ export const siteConfig = {
    * and e-mail the details (components/OrderGuide). "form": the order form with online checkout (OrderConfigurator).
    */
   orderMode: "manual" as "manual" | "form",
+  /** Show the HUB3 "slikaj i plati" barcode under the bank details (off: Croatian bank apps read the code but reject a non-HR IBAN; turn on once the IBAN is Croatian). */
+  hub3Barcode: false as boolean,
   paymentDetails: {
-    iban: "LT97 3250 0011 2361 4895", // your Revolut IBAN (Revolut app → Račun → Podaci o računu); the bank transfer box shows once this is set
-    recipient: "Martin Bogoje", // account holder name exactly as on the account (banks check it)
+    iban: "LT70 3250 0645 2994 7791", // your Revolut IBAN (Revolut app → Račun → Podaci o računu); the bank transfer box shows once this is set
+    recipient: "Ante Novaković", // account holder name exactly as on the account (banks check it)
     bic: "REVOLT21",
     bankName: "Revolut Bank UAB, Vilnius (Litva)",
     keksPayPhone: "", // e.g. "091 234 5678"

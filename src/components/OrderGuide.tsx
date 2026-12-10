@@ -7,6 +7,7 @@ import { prigodaPresets, PRIGODA_PARAM } from "@/config/products";
 import { trackEvent } from "@/lib/meta-pixel";
 import { priceLines, totalOf } from "@/lib/order";
 import { PRESELECT_EVENT } from "@/lib/preselect";
+import { Hub3Code } from "./Hub3Code";
 import type { PreselectDetail } from "@/types/order";
 
 /**
@@ -211,6 +212,9 @@ export function OrderGuide({ defaultOccasion, defaultVideo, heading = "Kako naru
                     </div>
                   ))}
               </dl>
+              {siteConfig.hub3Barcode && pay.recipient && (
+                <Hub3Code amountEur={total} recipient={pay.recipient} iban={pay.iban} description={`${code} pjesma`} fileName={`uplata-${code}.png`} />
+              )}
               <p className="mt-3 text-sm text-ink-soft">
                 Kod u opisu nam govori čija je uplata. Novac obično stigne isti ili sljedeći radni dan.
               </p>
