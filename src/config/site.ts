@@ -117,5 +117,6 @@ export const revolutPayUrl = (orderId: string) => {
 };
 
 /** "15 €" with a non-breaking space, so the € never wraps onto its own line (e-mails on phones). */
+// Decimals only when needed (old 0,10 € test orders still show correctly in /admin).
 export const formatPrice = (n: number) =>
   `${Number.isInteger(n) ? n : n.toFixed(2).replace(".", ",")}\u00a0${siteConfig.pricing.currency}`;

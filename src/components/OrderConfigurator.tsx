@@ -166,7 +166,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
       const data = (await res.json()) as OrderResponse;
       if (data.ok) {
         // Same event ids as the server's Conversions API copies (sent from /api/order), so Meta counts each once.
-        if (data.total > 0 && !data.test) {
+        if (data.total > 0) {
           const params = {
             value: data.total,
             currency: "EUR",

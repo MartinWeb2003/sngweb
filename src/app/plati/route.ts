@@ -2,7 +2,6 @@ import { revolutPayUrl, siteConfig } from "@/config/site";
 import { dbEnabled, getOrder } from "@/lib/db";
 import { verifyPay } from "@/lib/sign";
 import { openCheckout } from "@/lib/checkout";
-import { isTestOrder } from "@/lib/test-order";
 
 /**
  * Lasting pay link from e-mails and the "čeka uplatu" bar. Stripe sessions and PayPal orders expire, so this
@@ -24,7 +23,6 @@ export async function GET(req: Request) {
     customerEmail: row.customer_email,
     video: row.video,
     express: row.express,
-    test: isTestOrder(row),
   });
   return Response.redirect(url ?? revolutPayUrl(row.id), 303);
 }
