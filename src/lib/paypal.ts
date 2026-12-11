@@ -68,10 +68,10 @@ export async function createPaypalOrder(o: CheckoutInput): Promise<string | null
         {
           reference_id: id,
           custom_id: id,
-          description: `Narudžba ${id}`,
+          description: `${o.test ? "TEST " : ""}Narudžba ${id}`,
           amount: { ...eur(total), breakdown: { item_total: eur(total) } },
           items: lines.map((l, i) => ({
-            name: (i === 0 ? `Pjesma za ${o.recipientName}` : l.label).slice(0, 127),
+            name: (o.test ? "TEST" : i === 0 ? `Pjesma za ${o.recipientName}` : l.label).slice(0, 127),
             quantity: "1",
             unit_amount: eur(l.price),
             category: "DIGITAL_GOODS",

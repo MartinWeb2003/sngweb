@@ -2,7 +2,11 @@ import { musicStyles, occasions, siteConfig } from "@/config/site";
 import type { OrderLine, OrderPayload } from "@/types/order";
 
 /** Price breakdown, shared by the form (live total) and the API route (authoritative total). */
-export function priceLines(opts: { video: boolean; express: boolean }): OrderLine[] {
+/** Price of a secret test order (see lib/test-order.ts). */
+export const TEST_PRICE = 0.1;
+
+export function priceLines(opts: { video: boolean; express: boolean; test?: boolean }): OrderLine[] {
+  if (opts.test) return [{ label: "TEST narudžba", price: TEST_PRICE }];
   const p = siteConfig.pricing;
   const lines: OrderLine[] = [{ label: "Personalizirana pjesma (MP3)", price: p.baseSong }];
   if (opts.video) lines.push({ label: "Animirani video / video pozivnica (MP4)", price: p.videoAddon });
@@ -10,7 +14,7 @@ export function priceLines(opts: { video: boolean; express: boolean }): OrderLin
   return lines;
 }
 
-export const totalOf = (lines: OrderLine[]) => lines.reduce((s, l) => s + l.price, 0);
+export const totalOf = (lines: OrderLine[]) => Math.round(lines.reduce((s, l) => s + l.price, 0) * 100) / 100;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 

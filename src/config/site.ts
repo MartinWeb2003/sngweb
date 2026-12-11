@@ -117,4 +117,5 @@ export const revolutPayUrl = (orderId: string) => {
 };
 
 /** "15 €" with a non-breaking space, so the € never wraps onto its own line (e-mails on phones). */
-export const formatPrice = (n: number) => `${n}\u00a0${siteConfig.pricing.currency}`;
+export const formatPrice = (n: number) =>
+  `${Number.isInteger(n) ? n : n.toFixed(2).replace(".", ",")}\u00a0${siteConfig.pricing.currency}`;

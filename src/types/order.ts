@@ -46,6 +46,8 @@ export type OrderResponse =
       /** Lasting pay link for later (the "čeka uplatu" bar). */
       payLink?: string;
       provider?: "stripe" | "paypal" | "revolut";
+      /** Secret test order (0,10 €): the browser skips the Meta pixel events. */
+      test?: boolean;
     }
   | { ok: false; error: string; fields?: Partial<Record<keyof OrderPayload, string>> };
 

@@ -4,6 +4,7 @@ import { markPaid, getOrder } from "./db";
 import { paidEmail, paidOwnerEmail } from "./email";
 import { cancelMails, ownerAddress, sendMail } from "./mail";
 import { sendPurchaseEvent } from "./purchase";
+import { isTestOrder } from "./test-order";
 
 /** What the payment provider says was actually paid (read from Stripe/PayPal server-side, never from the browser). */
 export interface VerifiedPayment {
@@ -32,7 +33,7 @@ export async function fulfillPaid(orderId: string, paid: VerifiedPayment): Promi
   const row = await markPaid(orderId);
   if (!row) return "already";
   await cancelMails(row.reminder_ids ?? []);
-  after(() => sendPurchaseEvent(row));
+  if (!isTestOrder(row)) after(() => sendPurchaseEvent(row));
   await Promise.all([
     sendMail({ to: row.customer_email, replyTo: ownerAddress(), ...paidEmail(row) }),
     sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...paidOwnerEmail(row, paid.via) }),

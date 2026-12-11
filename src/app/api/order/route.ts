@@ -7,6 +7,7 @@ import { confirmEnabled, confirmUrl, payLinkUrl } from "@/lib/sign";
 import { openCheckout, paymentProvider } from "@/lib/checkout";
 import { requestContext, sendCapiEvent } from "@/lib/meta-capi";
 import { orderEventId, priceLines, totalOf, validateOrder } from "@/lib/order";
+import { isTestOrder } from "@/lib/test-order";
 import type { OrderPayload, OrderResponse } from "@/types/order";
 
 const str = (v: unknown, max = 3000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -116,7 +117,8 @@ export async function POST(req: Request) {
     landing: tracking.landing_page ?? undefined,
   };
 
-  const lines = priceLines(order); // server-side price, never trust the client total
+  const test = isTestOrder(order); // secret test code as the name: 0,10 €, labelled TEST, no ad tracking
+  const lines = priceLines({ ...order, test }); // server-side price, never trust the client total
   const total = totalOf(lines);
 
   // Save the order as "čeka uplatu". Retry on the rare order-ID collision.
@@ -137,7 +139,7 @@ export async function POST(req: Request) {
   }
 
   // Meta Conversions API: same event ids as the browser pixel fires before the redirect to payment.
-  if (tracking.tracking_consent) {
+  if (tracking.tracking_consent && !test) {
     const ctx = {
       ip: tracking.client_ip ?? undefined,
       ua: tracking.client_ua ?? undefined,
@@ -176,11 +178,12 @@ export async function POST(req: Request) {
       customerEmail: order.customerEmail,
       video: order.video,
       express: order.express,
+      test,
     });
     if (!payUrl) return json({ ok: false, error: `Plaćanje se trenutno ne može otvoriti, narudžba nije poslana. ${tryAgain}` }, 502);
     if (total > 0) after(() => scheduleReminders(orderId, order, total));
     const payLink = confirmEnabled() ? payLinkUrl(orderId) : payUrl;
-    return json({ ok: true, orderId, total, lines, emailed: false, payUrl, payLink, provider });
+    return json({ ok: true, orderId, total, lines, emailed: false, payUrl, payLink, provider, test });
   }
 
   // Revolut: no automatic payment confirmation exists, so the owner gets the order now (marked unpaid,
