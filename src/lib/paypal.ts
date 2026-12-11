@@ -81,6 +81,9 @@ export async function createPaypalOrder(o: CheckoutInput): Promise<string | null
       // No payment_source: the order is paid on our /placanje page through the PayPal JS SDK, which shows
       // a "Debit or Credit Card" button (pay by card without a PayPal account) next to the PayPal button.
       // The redirect flow (payment_source.paypal) only offered PayPal login for this account.
+      // Prefills PayPal's guest card form: billing country Croatia instead of the US default, and the e-mail
+      // from our form. The buyer can still change both.
+      payer: { email_address: o.customerEmail, address: { country_code: "HR" } },
       application_context: { brand_name: siteConfig.brandName.slice(0, 127), shipping_preference: "NO_SHIPPING", user_action: "PAY_NOW" },
     });
     if (!ok || !data.id) throw new Error(`create ${status} ${JSON.stringify(data.details ?? data).slice(0, 300)}`);

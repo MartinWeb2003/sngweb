@@ -227,7 +227,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
               ...(checkout === "paypal"
                 ? [
                     { icon: CreditCard, text: "Plaćaš PayPalom ili karticom, bez PayPal računa" },
-                    { icon: ShieldCheck, text: "Sigurno plaćanje preko PayPala" },
+                    { icon: ShieldCheck, text: "Službeno PayPal plaćanje, podatke kartice ne vidimo" },
                   ]
                 : checkout === "stripe"
                 ? [
@@ -740,7 +740,7 @@ function RedirectOverlay({ url, total, online }: { url: string; total: number; o
       <div role="alertdialog" aria-live="assertive" className="fixed inset-0 z-[60] flex animate-rise items-center justify-center bg-ink/90 p-6 text-center text-white backdrop-blur-sm">
         <div className="max-w-sm">
           <Loader2 className="mx-auto size-8 animate-spin text-coral" />
-          <p className="mt-5 text-lg text-white/80">Otvaramo sigurno plaćanje</p>
+          <p className="mt-5 text-lg text-white/80">{online === "paypal" ? "Otvaramo službeno PayPal plaćanje" : "Otvaramo sigurno plaćanje"}</p>
           <p className="font-display text-6xl font-extrabold tracking-tight">{formatPrice(total)}</p>
           <p className="mt-3 text-sm text-white/60">{online === "paypal" ? "PayPal ili kartica" : "Kartica, Apple Pay ili Google Pay"}</p>
           <a href={url} className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-coral px-6 font-semibold hover:bg-coral-dark">
