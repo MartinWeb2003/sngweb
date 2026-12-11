@@ -34,7 +34,7 @@ export default async function PayPage({ searchParams }: PageProps<"/placanje">) 
           <div className="rounded-3xl border border-line bg-white p-6 shadow-[0_20px_50px_-25px_rgba(27,21,18,0.35)] sm:p-8">
             <p className="text-sm font-semibold text-ink-soft">Narudžba {id}</p>
             <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight">
-              Za platiti: {order.amount.replace(/\.00$/, "")}&nbsp;€
+              Za platiti: {order.amount.replace(/\.00$/, "").replace(".", ",")}&nbsp;€
             </h1>
             <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#e8f1fb] px-3.5 py-1.5 text-sm font-bold text-[#003087]">
               <ShieldCheck className="size-4" /> Službeno PayPal plaćanje
