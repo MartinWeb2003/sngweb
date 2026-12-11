@@ -24,6 +24,8 @@ export const faqs = [
     a:
       siteConfig.orderMode === "manual"
         ? `Uplatiš iznos Revolutom${siteConfig.paymentDetails.iban ? " ili običnom bankovnom uplatom na naš IBAN iz bilo koje banke" : ""}, s kodom narudžbe u opisu uplate, i pošalješ nam detalje na mail. Pjesma je ${formatPrice(p.baseSong)}, animirani video +${formatPrice(p.videoAddon)}. S izradom krećemo čim vidimo uplatu.`
+        : siteConfig.checkout === "paypal"
+        ? `Nakon narudžbe plaćaš preko PayPala: karticom, bez PayPal računa, ili PayPalom. Iznos je već upisan. Pjesma je ${formatPrice(p.baseSong)}, animirani video +${formatPrice(p.videoAddon)}. S izradom krećemo čim plaćanje prođe.`
         : `Nakon narudžbe odmah dobivaš link za plaćanje preko službene Revolut stranice: karticom, Apple Payem ili Revolutom, bez registracije. Pjesma je ${formatPrice(p.baseSong)}, animirani video +${formatPrice(p.videoAddon)}. S izradom krećemo čim vidimo uplatu.`,
   },
 ];

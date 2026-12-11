@@ -79,8 +79,9 @@ export async function createPaypalOrder(o: CheckoutInput): Promise<string | null
           email_address: o.customerEmail,
           experience_context: {
             brand_name: siteConfig.brandName.slice(0, 127),
-            // Card form first, so buyers without a PayPal account aren't asked to sign up.
-            landing_page: "GUEST_ONLY",
+            // NO_PREFERENCE: PayPal shows login plus "pay by card" where guest checkout is allowed.
+            // GUEST_ONLY is rejected (INVALID_PARAMETER_VALUE) for this account.
+            landing_page: "NO_PREFERENCE",
             shipping_preference: "NO_SHIPPING",
             user_action: "PAY_NOW",
             return_url: `${base}/api/paypal/return?id=${encodeURIComponent(id)}`,

@@ -59,12 +59,12 @@ export const siteConfig = {
    * "stripe" (card, Apple Pay, Google Pay; needs STRIPE_SECRET_KEY) or "revolut" (revolut.me link).
    * Without the chosen provider's keys the site uses Revolut. Webhooks stay on for checkouts already opened.
    */
-  checkout: "stripe" as "stripe" | "paypal" | "revolut",
+  checkout: "paypal" as "stripe" | "paypal" | "revolut",
   /**
    * "manual": no order form; the order section explains how to pay (Revolut link or bank transfer to the IBAN)
    * and e-mail the details (components/OrderGuide). "form": the order form with online checkout (OrderConfigurator).
    */
-  orderMode: "manual" as "manual" | "form",
+  orderMode: "form" as "manual" | "form",
   /** Show the HUB3 "slikaj i plati" barcode under the bank details (off: Croatian bank apps read the code but reject a non-HR IBAN; turn on once the IBAN is Croatian). */
   hub3Barcode: false as boolean,
   paymentDetails: {
