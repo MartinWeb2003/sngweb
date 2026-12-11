@@ -74,25 +74,13 @@ export async function createPaypalOrder(o: CheckoutInput): Promise<string | null
           })),
         },
       ],
-      payment_source: {
-        paypal: {
-          email_address: o.customerEmail,
-          experience_context: {
-            brand_name: siteConfig.brandName.slice(0, 127),
-            // NO_PREFERENCE: PayPal shows login plus "pay by card" where guest checkout is allowed.
-            // GUEST_ONLY is rejected (INVALID_PARAMETER_VALUE) for this account.
-            landing_page: "NO_PREFERENCE",
-            shipping_preference: "NO_SHIPPING",
-            user_action: "PAY_NOW",
-            return_url: `${base}/api/paypal/return?id=${encodeURIComponent(id)}`,
-            cancel_url: `${base}/#narudzba`,
-          },
-        },
-      },
+      // No payment_source: the order is paid on our /placanje page through the PayPal JS SDK, which shows
+      // a "Debit or Credit Card" button (pay by card without a PayPal account) next to the PayPal button.
+      // The redirect flow (payment_source.paypal) only offered PayPal login for this account.
+      application_context: { brand_name: siteConfig.brandName.slice(0, 127), shipping_preference: "NO_SHIPPING", user_action: "PAY_NOW" },
     });
-    const url = data.links?.find((l) => l.rel === "payer-action" || l.rel === "approve")?.href;
-    if (!ok || !url) throw new Error(`create ${status} ${JSON.stringify(data.details ?? data).slice(0, 300)}`);
-    return url;
+    if (!ok || !data.id) throw new Error(`create ${status} ${JSON.stringify(data.details ?? data).slice(0, 300)}`);
+    return `${base}/placanje?id=${encodeURIComponent(id)}&token=${encodeURIComponent(data.id)}`;
   } catch (e) {
     console.error(`[paypal] order for ${id} failed:`, e instanceof Error ? e.message : e);
     return null;
@@ -103,6 +91,23 @@ const summary = (o: PaypalOrder) => {
   const pu = o.purchase_units?.[0];
   return { orderId: pu?.custom_id ?? pu?.reference_id ?? "", completed: pu?.payments?.captures?.[0]?.status === "COMPLETED" };
 };
+
+/** Reads a PayPal order for the pay page: amount, whether it can still be paid, and our order id. */
+export async function getPaypalOrder(paypalId: string): Promise<{ orderId: string; amount: string; payable: boolean } | null> {
+  if (!/^[A-Z0-9]{5,40}$/.test(paypalId)) return null;
+  try {
+    const got = await call<PaypalOrder & { purchase_units?: { amount?: { value?: string } }[] }>(`/v2/checkout/orders/${paypalId}`, "GET");
+    if (!got.ok) return null;
+    const pu = got.data.purchase_units?.[0];
+    return {
+      orderId: pu?.custom_id ?? pu?.reference_id ?? "",
+      amount: pu?.amount?.value ?? "",
+      payable: got.data.status === "CREATED" || got.data.status === "PAYER_ACTION_REQUIRED" || got.data.status === "APPROVED",
+    };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Takes the money for an approved PayPal order (PayPal's id, the `token` on the return URL).
