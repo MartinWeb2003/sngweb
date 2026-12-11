@@ -29,8 +29,8 @@ export default async function ThanksPage({ searchParams }: PageProps<"/hvala">) 
       const s = await stripe().checkout.sessions.retrieve(sessionId);
       const orderId = s.metadata?.order_id ?? s.client_reference_id ?? "";
       if (s.payment_status === "paid" && orderId === id) {
-        paid = true;
-        await fulfillPaid(orderId);
+        const r = await fulfillPaid(orderId, { amount: (s.amount_total ?? 0) / 100, currency: s.currency ?? "", via: "Stripe" });
+        paid = r === "paid" || r === "already";
       }
     } catch {
       /* unknown session: fall through to the order status */
@@ -49,7 +49,7 @@ export default async function ThanksPage({ searchParams }: PageProps<"/hvala">) 
           <>
             <ClearPending />
             <CheckCircle2 className="size-14 text-emerald-600" />
-            <h1 className="mt-5 font-display text-4xl font-extrabold tracking-tight">Hvala, uplata je primljena!</h1>
+            <h1 className="mt-5 font-display text-4xl font-extrabold tracking-tight">Hvala, narudžba je potvrđena!</h1>
             <p className="mt-4 text-lg leading-relaxed text-ink-soft">
               Narudžba {id && <b className="text-ink">{id}</b>} kreće u izradu. Gotova pjesma stiže na tvoj e-mail za{" "}
               {siteConfig.delivery.standard}, a uz hitnu izradu {siteConfig.delivery.express}.
@@ -59,10 +59,10 @@ export default async function ThanksPage({ searchParams }: PageProps<"/hvala">) 
         ) : (
           <>
             <Clock className="size-14 text-amber" />
-            <h1 className="mt-5 font-display text-3xl font-extrabold tracking-tight">Uplatu još ne vidimo</h1>
+            <h1 className="mt-5 font-display text-3xl font-extrabold tracking-tight">Narudžba još nije potvrđena</h1>
             <p className="mt-4 text-lg leading-relaxed text-ink-soft">
-              Ako si upravo platio/la, osvježi stranicu za minutu. Ako je plaćanje prekinuto, možeš ga dovršiti preko linka u mailu
-              ili nam piši na {siteConfig.ownerEmail}.
+              Plaćanje još nije potvrđeno, a narudžba vrijedi tek kad plaćanje prođe. Ako si upravo platio/la, osvježi stranicu za
+              minutu. Ako je plaćanje prekinuto, vrati se na narudžbu i pokušaj ponovno ili nam piši na {siteConfig.ownerEmail}.
             </p>
           </>
         )}

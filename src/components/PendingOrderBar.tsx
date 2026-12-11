@@ -37,7 +37,7 @@ export function PendingOrderBar() {
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 sm:px-6">
         <Clock className="size-5 shrink-0 text-amber" aria-hidden="true" />
         <p className="min-w-0 flex-1 text-sm leading-snug">
-          Tvoja narudžba <b>{id}</b> čeka uplatu. Krećemo s izradom čim platiš.
+          Narudžba <b>{id}</b> još nije potvrđena jer plaćanje nije dovršeno.
         </p>
         <a
           href={order.payLink || revolutPayUrl(order.orderId)}

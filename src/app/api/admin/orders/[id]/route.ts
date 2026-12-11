@@ -37,14 +37,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     await cancelMails(prev.reminder_ids ?? []);
     emailed = await sendMail({
       to: row.customer_email,
-      ...paidEmail({
-        orderId: `#${row.id}`,
-        recipientName: row.recipient_name,
-        customerName: row.customer_name,
-        total: row.total_eur,
-        express: row.express,
-        video: row.video,
-      }),
+      ...paidEmail(row),
     });
   }
   return Response.json({ order: row, emailed });

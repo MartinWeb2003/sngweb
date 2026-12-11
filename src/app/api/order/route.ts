@@ -132,35 +132,11 @@ export async function POST(req: Request) {
       stored = r === "ok";
       break;
     }
-    // A database hiccup must not lose the sale: the owner e-mail below still carries the full order.
+    // Revolut mode: the owner e-mail below still carries the full order. Online checkout refuses below.
     if (!stored) console.error(`[order] ${orderId} was not saved to the database`);
   }
 
-  const owner = ownerEmail({
-    orderId,
-    order,
-    lines,
-    total,
-    confirmUrl: stored && confirmEnabled() ? confirmUrl(orderId) : undefined,
-  });
-  const customer = customerEmail({ orderId, order, lines, total });
-
-  const ownerSent = await sendMail({ to: ownerAddress(), replyTo: order.customerEmail, ...owner });
-  if (!ownerSent && process.env.RESEND_API_KEY && !stored) {
-    return json(
-      { ok: false, error: `Narudžbu nismo uspjeli poslati. Pokušaj ponovno ili nam piši na ${siteConfig.ownerEmail}.` },
-      502,
-    );
-  }
-
-  // The customer copy is a nice-to-have: with Resend's test sender (onboarding@resend.dev)
-  // it only reaches your own address until you verify a domain, so a failure here is not fatal.
-  const emailed = await sendMail({ to: order.customerEmail, replyTo: ownerAddress(), ...customer });
-
-  // Only for stored orders: paying is what cancels them, and that needs the order in the database.
-  if (stored && emailed && total > 0) after(() => scheduleReminders(orderId, order, total));
-
-  // Meta Conversions API: same event ids as the browser pixel fires on the confirmation screen.
+  // Meta Conversions API: same event ids as the browser pixel fires before the redirect to payment.
   if (tracking.tracking_consent) {
     const ctx = {
       ip: tracking.client_ip ?? undefined,
@@ -185,21 +161,48 @@ export async function POST(req: Request) {
     );
   }
 
-  // Payment: a Stripe or PayPal checkout with the exact amount, or the revolut.me link.
   const provider = paymentProvider();
-  const online = provider !== "revolut";
-  const payLink = stored && confirmEnabled() ? payLinkUrl(orderId) : revolutPayUrl(orderId);
-  let payUrl = revolutPayUrl(orderId);
-  if (online) {
-    payUrl =
-      (await openCheckout({
-        orderId,
-        recipientName: order.recipientName,
-        customerEmail: order.customerEmail,
-        video: order.video,
-        express: order.express,
-      })) ?? payLink;
+
+  // PayPal / Stripe: nothing is confirmed here. The order waits unpaid in the database, nobody gets an
+  // order e-mail, and the buyer goes straight to payment. Only a payment the provider confirms (and that
+  // covers the full amount) confirms the order: see lib/fulfill.ts.
+  if (provider !== "revolut") {
+    const tryAgain = `Pokušaj ponovno za minutu ili nam piši na ${siteConfig.ownerEmail}.`;
+    // Without the saved order a payment could not be matched to it, so don't take one.
+    if (!stored) return json({ ok: false, error: `Narudžbu trenutno ne možemo zaprimiti. ${tryAgain}` }, 503);
+    const payUrl = await openCheckout({
+      orderId,
+      recipientName: order.recipientName,
+      customerEmail: order.customerEmail,
+      video: order.video,
+      express: order.express,
+    });
+    if (!payUrl) return json({ ok: false, error: `Plaćanje se trenutno ne može otvoriti, narudžba nije poslana. ${tryAgain}` }, 502);
+    if (total > 0) after(() => scheduleReminders(orderId, order, total));
+    const payLink = confirmEnabled() ? payLinkUrl(orderId) : payUrl;
+    return json({ ok: true, orderId, total, lines, emailed: false, payUrl, payLink, provider });
   }
 
-  return json({ ok: true, orderId, total, lines, emailed, payUrl, payLink: online ? payLink : revolutPayUrl(orderId), provider });
+  // Revolut: no automatic payment confirmation exists, so the owner gets the order now (marked unpaid,
+  // with a "Potvrdi uplatu" button) and the customer gets payment instructions.
+  const owner = ownerEmail({
+    orderId,
+    order,
+    lines,
+    total,
+    confirmUrl: stored && confirmEnabled() ? confirmUrl(orderId) : undefined,
+  });
+  const customer = customerEmail({ orderId, order, lines, total });
+
+  const ownerSent = await sendMail({ to: ownerAddress(), replyTo: order.customerEmail, ...owner });
+  if (!ownerSent && process.env.RESEND_API_KEY && !stored) {
+    return json(
+      { ok: false, error: `Narudžbu nismo uspjeli poslati. Pokušaj ponovno ili nam piši na ${siteConfig.ownerEmail}.` },
+      502,
+    );
+  }
+  const emailed = await sendMail({ to: order.customerEmail, replyTo: ownerAddress(), ...customer });
+  if (stored && emailed && total > 0) after(() => scheduleReminders(orderId, order, total));
+
+  return json({ ok: true, orderId, total, lines, emailed, payUrl: revolutPayUrl(orderId), payLink: revolutPayUrl(orderId), provider });
 }

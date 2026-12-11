@@ -1,8 +1,9 @@
 import { formatPrice, paymentNote, recipientLine, revolutPayUrl, siteConfig } from "@/config/site";
 import type { OrderLine, OrderPayload } from "@/types/order";
+import type { OrderRow } from "./db";
 import { confirmEnabled, payLinkUrl } from "./sign";
 import { checkoutMethods, onlineCheckout } from "./checkout";
-import { formatDateHr, orDefault } from "./order";
+import { formatDateHr, orDefault, priceLines } from "./order";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -65,13 +66,9 @@ export function adSource(a?: OrderPayload["attribution"]) {
   return [a.utm_source, a.utm_medium, a.utm_campaign, a.utm_content].filter(Boolean).join(" / ");
 }
 
-/** E-mail to the owner's Gmail with the full brief. */
-export function ownerEmail({ orderId, order, lines, total, confirmUrl }: EmailInput) {
-  const subject = `Nova narudžba ${orderId}: ${order.occasion || "pjesma"} za ${order.recipientName} (${formatPrice(total)})${order.express ? " | HITNO" : ""}`;
-  const html = shell(
-    `Nova narudžba ${esc(orderId)}`,
-    `${matchBlock(orderId, order, total, confirmUrl)}
-<table style="border-collapse:collapse;font-size:14px;margin-bottom:12px">
+/** The order itself (package, story, customer, prices): the body of both owner e-mails. */
+function briefHtml(order: OrderPayload, lines: OrderLine[], total: number) {
+  return `<table style="border-collapse:collapse;font-size:14px;margin-bottom:12px">
 ${row("Paket", order.video ? "Pjesma + animirani video" : "Pjesma (MP3)")}
 ${row("Hitna izrada", order.express ? "<b style='color:#d8442a'>DA, isporuka isti dan</b>" : "ne")}
 ${row("Prigoda", esc(orDefault(order.occasion)))}
@@ -88,10 +85,11 @@ ${adSource(order.attribution) ? row("Oglas", esc(adSource(order.attribution))) :
 ${order.attribution?.landing ? row("Stranica", esc(order.attribution.landing)) : ""}
 </table>
 ${priceTable(lines, total)}
-<p style="font-size:12px;color:#7a6a5f;margin-top:16px">Odgovori na ovaj mail i odgovor ide izravno kupcu.</p>`,
-  );
-  const text = [
-    `Nova narudžba ${orderId}`,
+<p style="font-size:12px;color:#7a6a5f;margin-top:16px">Odgovori na ovaj mail i odgovor ide izravno kupcu.</p>`;
+}
+
+function briefText(order: OrderPayload, total: number) {
+  return [
     `Paket: ${order.video ? "pjesma + video" : "pjesma"}${order.express ? " + HITNO" : ""}`,
     `Prigoda: ${orDefault(order.occasion)}`,
     `Za koga: ${order.recipientName}`,
@@ -101,9 +99,68 @@ ${priceTable(lines, total)}
     `Kupac: ${order.customerName || "(bez imena)"} <${order.customerEmail}> ${order.customerPhone ?? ""}`,
     adSource(order.attribution) ? `Oglas: ${adSource(order.attribution)}` : "",
     `Ukupno: ${formatPrice(total)}`,
-    `U Revolutu traži uplatu od ${formatPrice(total)} s opisom "${paymentNote(orderId)}".`,
+  ];
+}
+
+/** A saved order as the payload the e-mails use. */
+function rowToOrder(r: OrderRow): OrderPayload {
+  return {
+    video: r.video,
+    express: r.express,
+    occasion: r.occasion ?? "",
+    recipientName: r.recipient_name,
+    musicStyle: r.music_style ?? "",
+    storyDetails: r.story,
+    eventDate: r.event_date ?? undefined,
+    customerName: r.customer_name ?? "",
+    customerEmail: r.customer_email,
+    customerPhone: r.customer_phone ?? undefined,
+    attribution: {
+      utm_source: r.utm_source ?? undefined,
+      utm_medium: r.utm_medium ?? undefined,
+      utm_campaign: r.utm_campaign ?? undefined,
+      utm_content: r.utm_content ?? undefined,
+      landing: r.landing_page ?? undefined,
+    },
+  };
+}
+
+/**
+ * Revolut mode only: the owner gets the order when it comes in, with how to recognise the transfer and
+ * the "Potvrdi uplatu" button. With PayPal/Stripe the owner hears about an order only once it is paid.
+ */
+export function ownerEmail({ orderId, order, lines, total, confirmUrl }: EmailInput) {
+  const subject = `Nova narudžba ${orderId} (NIJE PLAĆENA): ${order.occasion || "pjesma"} za ${order.recipientName} (${formatPrice(total)})${order.express ? " | HITNO" : ""}`;
+  const html = shell(`Nova narudžba ${esc(orderId)}, čeka uplatu`, `${matchBlock(orderId, order, total, confirmUrl)}\n${briefHtml(order, lines, total)}`);
+  const text = [
+    `Nova narudžba ${orderId}, NIJE JOŠ PLAĆENA`,
+    ...briefText(order, total),
+    `U Revolutu traži uplatu od ${formatPrice(total)} s opisom "${paymentNote(orderId)}". Ne kreći s izradom dok je ne vidiš.`,
     confirmUrl ? `Potvrdi uplatu: ${confirmUrl}` : "",
   ]
+    .filter(Boolean)
+    .join("\n");
+  return { subject, html, text };
+}
+
+const paidAt = (r: OrderRow) =>
+  new Date(r.paid_at ?? Date.now()).toLocaleString("hr-HR", { timeZone: "Europe/Zagreb", dateStyle: "short", timeStyle: "short" });
+
+/** To the owner when PayPal/Stripe has confirmed the payment: this is the real "new order" e-mail. */
+export function paidOwnerEmail(r: OrderRow, via: string) {
+  const order = rowToOrder(r);
+  const orderId = `#${r.id}`;
+  const total = r.total_eur;
+  const preko = via === "PayPal" ? "PayPala" : via === "Stripe" ? "Stripea" : via;
+  const subject = `PLAĆENO ${formatPrice(total)}: ${order.occasion || "pjesma"} za ${order.recipientName} (${orderId})${order.express ? " | HITNO" : ""}`;
+  const banner = `<div style="border:2px solid #16a34a;background:#f0fdf4;border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:14px;line-height:1.55">
+<div style="font-weight:700;color:#15803d;margin-bottom:4px">Plaćeno ${formatPrice(total)} preko ${esc(preko)}</div>
+${esc(via)} je potvrdio plaćanje (${esc(paidAt(r))}). Narudžba je potvrđena, kupac je dobio potvrdu i možeš krenuti s izradom.${
+    order.express ? `<br><b style="color:#d8442a">HITNO: isporuka isti dan.</b>` : ""
+  }
+</div>`;
+  const html = shell(`Nova plaćena narudžba ${esc(orderId)}`, `${banner}\n${briefHtml(order, priceLines(order), total)}`);
+  const text = [`PLAĆENO ${formatPrice(total)} preko ${preko}: narudžba ${orderId} je potvrđena, kreni s izradom.`, ...briefText(order, total)]
     .filter(Boolean)
     .join("\n");
   return { subject, html, text };
@@ -115,18 +172,14 @@ function payTextLine(orderId: string, total: number) {
   return siteConfig.paymentDetails.revolutLink ? ` Plati ovdje: ${revolutPayUrl(orderId)} (upiši ${formatPrice(total)}, opis je već upisan).` : "";
 }
 
-/** Stripe or PayPal: one button to a fresh checkout (amount filled in), with Revolut as a small alternative. */
-function stripeBlock(orderId: string, total: number) {
-  const pd = siteConfig.paymentDetails;
-  const alt = pd.revolutLink
-    ? `<p style="font-size:12px;color:#7a6a5f;margin:10px 0 0">Imaš Revolut? Možeš platiti i na <a href="${esc(revolutPayUrl(orderId))}" style="color:#7a6a5f">revolut.me</a> (opis: ${esc(paymentNote(orderId))}).</p>`
-    : "";
-  return `<p style="margin:0 0 8px"><a href="${esc(payLinkUrl(orderId))}" style="display:inline-block;background:#ef5a3c;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Plati ${formatPrice(total)}</a></p>
-<p style="margin:0;font-size:12px;color:#7a6a5f">${checkoutMethods()}. Iznos je već upisan.</p>${alt}`;
+/** Stripe or PayPal: one button to a fresh checkout with the amount filled in. */
+function onlineBlock(orderId: string, total: number) {
+  return `<p style="margin:0 0 8px"><a href="${esc(payLinkUrl(orderId))}" style="display:inline-block;background:#ef5a3c;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Dovrši plaćanje (${formatPrice(total)})</a></p>
+<p style="margin:0;font-size:12px;color:#7a6a5f">${checkoutMethods()}. Iznos je već upisan.</p>`;
 }
 
 function paymentBlock(orderId: string, total: number) {
-  if (onlineCheckout() && confirmEnabled()) return stripeBlock(orderId, total);
+  if (onlineCheckout() && confirmEnabled()) return onlineBlock(orderId, total);
   const pd = siteConfig.paymentDetails;
   const rows = [
     pd.iban && row("IBAN", `<b>${esc(pd.iban)}</b>`),
@@ -146,38 +199,38 @@ function paymentBlock(orderId: string, total: number) {
 }
 
 /**
- * "Your song is waiting" reminder for an unpaid order. Scheduled with Resend when the order comes in
- * (step 1 after an hour, step 2 the next day) and cancelled as soon as the order is marked paid.
+ * "You didn't finish paying" reminder for an unpaid order. Scheduled with Resend when the order comes in
+ * (step 1 after an hour, step 2 the next day) and cancelled as soon as the order is paid.
  */
 export function reminderEmail({ orderId, order, total, step }: { orderId: string; order: OrderPayload; total: number; step: 1 | 2 }) {
   const who = esc(order.recipientName);
   const subject =
     step === 1
-      ? `Pjesma za ${order.recipientName} čeka samo uplatu (${orderId})`
-      : `Zadnji podsjetnik: pjesma za ${order.recipientName} (${orderId})`;
+      ? `Narudžba ${orderId} još nije potvrđena: plaćanje nije dovršeno`
+      : `Zadnji podsjetnik: pjesma za ${order.recipientName} još nije naručena`;
   const intro =
     step === 1
-      ? `Tvoja narudžba <b>${esc(orderId)}</b> je spremna za izradu, fali još samo uplata od <b>${formatPrice(total)}</b>. Čim je vidimo, krećemo s pjesmom za <b>${who}</b>.`
-      : `Još uvijek čuvamo tvoju narudžbu <b>${esc(orderId)}</b>, pjesmu za <b>${who}</b>. Ako je i dalje želiš, uplati <b>${formatPrice(total)}</b> i krećemo s izradom.`;
+      ? `Započeo/la si narudžbu pjesme za <b>${who}</b>, ali plaćanje nije dovršeno. Zato narudžba <b>${esc(orderId)}</b> još nije potvrđena i s izradom nismo krenuli. Dovrši plaćanje od <b>${formatPrice(total)}</b> i odmah krećemo.`
+      : `Narudžba <b>${esc(orderId)}</b>, pjesma za <b>${who}</b>, i dalje nije plaćena pa je nismo počeli raditi. Ako je još želiš, plaćanje od <b>${formatPrice(total)}</b> traje minutu. Ako si se predomislio/la, ovaj mail slobodno zanemari, ništa nisi dužan/na.`;
   const html = shell(
-    step === 1 ? "Još samo uplata" : "Pjesma te još čeka",
+    step === 1 ? "Plaćanje nije dovršeno" : "Pjesma još nije naručena",
     `<p style="font-size:15px;line-height:1.6;margin:0 0 16px">${intro}</p>
 <div style="margin:0 0 16px">${paymentBlock(orderId, total)}</div>
-<p style="font-size:14px;line-height:1.55">Imaš pitanje ili je zapelo kod plaćanja? Samo odgovori na ovaj mail, pomoći ćemo.</p>
+<p style="font-size:14px;line-height:1.55">Zapelo je kod plaćanja ili imaš pitanje? Samo odgovori na ovaj mail, pomoći ćemo.</p>
 <p style="font-size:14px;margin-top:16px">Pozdrav,<br>${esc(siteConfig.brandName)}</p>`,
   );
   const pay = payTextLine(orderId, total);
-  const text = `Narudžba ${orderId} (pjesma za ${order.recipientName}) čeka uplatu od ${formatPrice(total)}.${pay} ${onlineCheckout() ? "" : recipientLine()} Pitanja? Odgovori na ovaj mail.`;
+  const text = `Narudžba ${orderId} (pjesma za ${order.recipientName}) još nije potvrđena jer plaćanje od ${formatPrice(total)} nije dovršeno.${pay} ${onlineCheckout() ? "" : recipientLine()} Pitanja? Odgovori na ovaj mail.`;
   return { subject, html, text };
 }
 
-/** Confirmation copy sent to the customer. */
+/** Revolut mode only: sent when the order comes in, with how to pay. Not a confirmation. */
 export function customerEmail({ orderId, order, lines, total }: EmailInput) {
   const eta = order.express ? siteConfig.delivery.express : `za ${siteConfig.delivery.standard}`;
-  const subject = `Još samo uplata: ${formatPrice(total)} za pjesmu (${orderId})`;
+  const subject = `Narudžba ${orderId} još nije potvrđena: uplati ${formatPrice(total)}`;
   const html = shell(
     `Još samo uplata${order.customerName ? `, ${esc(order.customerName)}` : ""}`,
-    `<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Tvoja narudžba <b>${esc(orderId)}</b> čeka uplatu: pjesma za <b>${esc(order.recipientName)}</b> (${esc(orDefault(order.occasion))}, stil ${esc(orDefault(order.musicStyle))}). Gotov${order.video ? " MP3 i MP4 stižu" : " MP3 stiže"} na ovaj e-mail ${eta} od uplate. S izradom krećemo čim platiš.</p>
+    `<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Tvoja narudžba <b>${esc(orderId)}</b> čeka uplatu: pjesma za <b>${esc(order.recipientName)}</b> (${esc(orDefault(order.occasion))}, stil ${esc(orDefault(order.musicStyle))}). Gotov${order.video ? " MP3 i MP4 stižu" : " MP3 stiže"} na ovaj e-mail ${eta} od uplate. Narudžba je potvrđena i s izradom krećemo tek kad vidimo uplatu.</p>
 <div style="margin:0 0 16px">${paymentBlock(orderId, total)}</div>
 ${priceTable(lines, total)}
 <p style="font-size:14px;line-height:1.55;margin-top:16px">Želiš nešto dodati u priču? Samo odgovori na ovaj mail.</p>
@@ -188,17 +241,26 @@ ${priceTable(lines, total)}
   return { subject, html, text };
 }
 
-/** Sent to the customer when the owner confirms the payment. */
-export function paidEmail(p: { orderId: string; recipientName: string; customerName?: string | null; total: number; express: boolean; video: boolean }) {
-  const eta = p.express ? siteConfig.delivery.express : `za ${siteConfig.delivery.standard}`;
-  const subject = `Uplata primljena, krećemo s izradom (${p.orderId})`;
+/** The order confirmation to the customer, sent only once the payment is confirmed (online or by the owner). */
+export function paidEmail(r: OrderRow) {
+  const orderId = `#${r.id}`;
+  const eta = r.express ? siteConfig.delivery.express : `za ${siteConfig.delivery.standard}`;
+  const files = r.video ? "MP3 i MP4 stižu" : "MP3 stiže";
+  const subject = `Narudžba potvrđena: pjesma za ${r.recipient_name} (${orderId})`;
   const html = shell(
-    `Uplata primljena${p.customerName ? `, ${esc(p.customerName)}` : ""}!`,
-    `<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Zaprimili smo uplatu od <b>${formatPrice(p.total)}</b> za narudžbu <b>${esc(p.orderId)}</b>. Krećemo s izradom pjesme za <b>${esc(p.recipientName)}</b>.</p>
-<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Gotov${p.video ? " MP3 i MP4 stižu" : " MP3 stiže"} na ovaj e-mail ${eta}.</p>
-<p style="font-size:14px;line-height:1.55;margin-top:16px">Želiš nešto dodati u priču? Samo odgovori na ovaj mail.</p>
+    `Hvala${r.customer_name ? `, ${esc(r.customer_name)}` : ""}! Narudžba je potvrđena`,
+    `<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Plaćanje od <b>${formatPrice(r.total_eur)}</b> je uspjelo i tvoja narudžba <b>${esc(orderId)}</b> je potvrđena. Krećemo s izradom pjesme za <b>${esc(r.recipient_name)}</b>.</p>
+<table style="border-collapse:collapse;font-size:14px;margin:0 0 14px">
+${row("Paket", r.video ? "Pjesma + animirani video" : "Pjesma (MP3)")}
+${row("Prigoda", esc(orDefault(r.occasion ?? "")))}
+${row("Stil", esc(orDefault(r.music_style ?? "")))}
+${r.express ? row("Hitna izrada", "da") : ""}
+${row("Plaćeno", `<b>${formatPrice(r.total_eur)}</b>`)}
+</table>
+<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Gotov${r.video ? "i" : ""} ${files} na ovaj e-mail ${eta}.</p>
+<p style="font-size:14px;line-height:1.55;margin-top:16px">Želiš nešto dodati u priču ili ispraviti ime? Samo odgovori na ovaj mail.</p>
 <p style="font-size:14px;margin-top:16px">Pozdrav,<br>${esc(siteConfig.brandName)}</p>`,
   );
-  const text = `Zaprimili smo uplatu od ${formatPrice(p.total)} za narudžbu ${p.orderId}. Krećemo s izradom pjesme za ${p.recipientName}; gotova stiže ${eta}.`;
+  const text = `Narudžba ${orderId} je potvrđena: plaćanje od ${formatPrice(r.total_eur)} je uspjelo. Krećemo s izradom pjesme za ${r.recipient_name}; gotov${r.video ? "i" : ""} ${files} na ovaj e-mail ${eta}. Želiš nešto dodati? Odgovori na ovaj mail.`;
   return { subject, html, text };
 }

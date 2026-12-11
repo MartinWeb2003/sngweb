@@ -219,7 +219,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
         <div className="lg:sticky lg:top-24 lg:self-start">
           <h2 className="font-display text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">{heading}</h2>
           <p className="mt-3 text-lg leading-relaxed text-ink-soft">
-            Tri polja i gotovo. Nakon slanja odmah dobivaš link za plaćanje.
+            Tri polja i plaćanje. Narudžba je potvrđena čim plaćanje prođe.
           </p>
           <ul className="mt-6 space-y-3 text-ink-soft">
             {[

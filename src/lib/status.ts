@@ -1,7 +1,7 @@
 /** Order statuses = the admin board columns, in order. Safe to import on client and server. */
 export const STATUSES = [
-  { id: "ceka_uplatu", label: "Čeka uplatu", hint: "Nova narudžba, uplata još nije stigla" },
-  { id: "placeno", label: "Plaćeno", hint: "Uplata potvrđena, čeka izradu" },
+  { id: "ceka_uplatu", label: "Nije plaćeno", hint: "Plaćanje nije dovršeno, narudžba nije potvrđena" },
+  { id: "placeno", label: "Plaćeno", hint: "Plaćeno i potvrđeno, čeka izradu" },
   { id: "u_izradi", label: "U izradi", hint: "Radimo pjesmu" },
   { id: "isporuceno", label: "Isporučeno", hint: "Poslano kupcu, nestaje s ploče nakon 7 dana" },
 ] as const;

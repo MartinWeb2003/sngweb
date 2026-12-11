@@ -48,7 +48,11 @@ interface PaypalOrder {
   status?: string;
   links?: { href: string; rel: string }[];
   details?: { issue?: string }[];
-  purchase_units?: { reference_id?: string; custom_id?: string; payments?: { captures?: { status?: string }[] } }[];
+  purchase_units?: {
+    reference_id?: string;
+    custom_id?: string;
+    payments?: { captures?: { status?: string; amount?: { currency_code?: string; value?: string } }[] };
+  }[];
 }
 
 /** Creates a PayPal order for one of ours and returns the page to send the buyer to, or null on failure. */
@@ -87,9 +91,23 @@ export async function createPaypalOrder(o: CheckoutInput): Promise<string | null
   }
 }
 
-const summary = (o: PaypalOrder) => {
+/** Our order id, whether the money was taken, and how much (as PayPal reports it). */
+export interface PaypalCapture {
+  orderId: string;
+  completed: boolean;
+  amount: number;
+  currency: string;
+}
+
+const summary = (o: PaypalOrder): PaypalCapture => {
   const pu = o.purchase_units?.[0];
-  return { orderId: pu?.custom_id ?? pu?.reference_id ?? "", completed: pu?.payments?.captures?.[0]?.status === "COMPLETED" };
+  const cap = pu?.payments?.captures?.[0];
+  return {
+    orderId: pu?.custom_id ?? pu?.reference_id ?? "",
+    completed: cap?.status === "COMPLETED",
+    amount: Number(cap?.amount?.value ?? 0),
+    currency: cap?.amount?.currency_code ?? "",
+  };
 };
 
 /** Reads a PayPal order for the pay page: amount, whether it can still be paid, and our order id. */
@@ -113,7 +131,7 @@ export async function getPaypalOrder(paypalId: string): Promise<{ orderId: strin
  * Takes the money for an approved PayPal order (PayPal's id, the `token` on the return URL).
  * Returns our order id and whether the capture completed; null if PayPal refused or is unreachable.
  */
-export async function capturePaypalOrder(paypalId: string): Promise<{ orderId: string; completed: boolean } | null> {
+export async function capturePaypalOrder(paypalId: string): Promise<PaypalCapture | null> {
   if (!/^[A-Z0-9]{5,40}$/.test(paypalId)) return null;
   try {
     const cap = await call<PaypalOrder>(`/v2/checkout/orders/${paypalId}/capture`, "POST", {});

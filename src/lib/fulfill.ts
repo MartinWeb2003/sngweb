@@ -1,33 +1,41 @@
 import "server-only";
 import { after } from "next/server";
 import { markPaid, getOrder } from "./db";
-import { paidEmail } from "./email";
-import { cancelMails, sendMail } from "./mail";
+import { paidEmail, paidOwnerEmail } from "./email";
+import { cancelMails, ownerAddress, sendMail } from "./mail";
 import { sendPurchaseEvent } from "./purchase";
 
+/** What the payment provider says was actually paid (read from Stripe/PayPal server-side, never from the browser). */
+export interface VerifiedPayment {
+  amount: number;
+  currency: string;
+  via: "PayPal" | "Stripe";
+}
+
 /**
- * An order was paid (Stripe webhook or the thank-you page): mark it paid, stop the reminders, e-mail the
- * customer and tell Meta. Safe to call twice: markPaid only changes orders still waiting for payment,
- * so the e-mails go out once.
+ * The only way an online payment confirms an order. Checks the amount against the order, marks it paid,
+ * stops the reminders, then sends the confirmation to the customer and the "new paid order" e-mail to the
+ * owner. Safe to call twice (return page + webhook): markPaid only changes orders still waiting, so the
+ * e-mails go out once.
  */
-export async function fulfillPaid(orderId: string): Promise<"paid" | "already" | "missing"> {
-  const row = await markPaid(orderId);
-  if (!row) {
-    const existing = await getOrder(orderId);
-    return existing && existing.status !== "ceka_uplatu" ? "already" : "missing";
+export async function fulfillPaid(orderId: string, paid: VerifiedPayment): Promise<"paid" | "already" | "missing" | "mismatch"> {
+  const prev = await getOrder(orderId);
+  if (!prev) return "missing";
+  if (prev.status !== "ceka_uplatu") return "already";
+  // A payment for less than the order (or in another currency) never confirms it. This matters for PayPal:
+  // its public client id lets anyone create their own small PayPal order carrying our order id.
+  if (paid.currency.toUpperCase() !== "EUR" || Math.round(paid.amount * 100) < Math.round(prev.total_eur * 100)) {
+    console.error(`[pay] ${paid.via} payment of ${paid.amount} ${paid.currency} does not cover order ${prev.id} (${prev.total_eur} EUR)`);
+    return "mismatch";
   }
+
+  const row = await markPaid(orderId);
+  if (!row) return "already";
   await cancelMails(row.reminder_ids ?? []);
   after(() => sendPurchaseEvent(row));
-  await sendMail({
-    to: row.customer_email,
-    ...paidEmail({
-      orderId: `#${row.id}`,
-      recipientName: row.recipient_name,
-      customerName: row.customer_name,
-      total: row.total_eur,
-      express: row.express,
-      video: row.video,
-    }),
-  });
+  await Promise.all([
+    sendMail({ to: row.customer_email, replyTo: ownerAddress(), ...paidEmail(row) }),
+    sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...paidOwnerEmail(row, paid.via) }),
+  ]);
   return "paid";
 }

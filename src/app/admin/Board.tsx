@@ -100,7 +100,7 @@ export function Board({ initial }: { initial: OrderRow[] }) {
     if (
       prev.status === "ceka_uplatu" &&
       !window.confirm(
-        `Potvrđuješ uplatu od ${formatPrice(prev.total_eur)} za #${prev.id}?\nKupac (${prev.customer_email}) dobiva mail da je uplata primljena.`,
+        `#${prev.id} NIJE plaćena online (PayPal/Stripe je sami označe plaćenima).\nOznači je plaćenom samo ako si ${formatPrice(prev.total_eur)} sigurno primio drugim putem.\nKupac (${prev.customer_email}) dobiva potvrdu narudžbe.`,
       )
     )
       return;

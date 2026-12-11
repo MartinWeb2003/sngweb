@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     const s = event.data.object as Stripe.Checkout.Session;
     const id = s.metadata?.order_id ?? s.client_reference_id;
     if (id && s.payment_status === "paid") {
-      const r = await fulfillPaid(id);
+      const r = await fulfillPaid(id, { amount: (s.amount_total ?? 0) / 100, currency: s.currency ?? "", via: "Stripe" });
       if (r === "missing") console.error(`[stripe] paid session ${s.id} for unknown order ${id}`);
     }
   }

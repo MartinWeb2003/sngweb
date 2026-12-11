@@ -8,7 +8,7 @@ import { capturePaypalOrder, paypalEnabled, verifyPaypalWebhook } from "@/lib/pa
  */
 interface Event {
   event_type?: string;
-  resource?: { id?: string; custom_id?: string; status?: string };
+  resource?: { id?: string; custom_id?: string; status?: string; amount?: { currency_code?: string; value?: string } };
 }
 
 export async function POST(req: Request) {
@@ -24,9 +24,9 @@ export async function POST(req: Request) {
   const r = event.resource ?? {};
   if (event.event_type === "CHECKOUT.ORDER.APPROVED" && r.id) {
     const res = await capturePaypalOrder(r.id);
-    if (res?.completed && res.orderId) await fulfillPaid(res.orderId);
-  } else if (event.event_type === "PAYMENT.CAPTURE.COMPLETED" && r.custom_id) {
-    await fulfillPaid(r.custom_id);
+    if (res?.completed && res.orderId) await fulfillPaid(res.orderId, { amount: res.amount, currency: res.currency, via: "PayPal" });
+  } else if (event.event_type === "PAYMENT.CAPTURE.COMPLETED" && r.custom_id && r.status === "COMPLETED") {
+    await fulfillPaid(r.custom_id, { amount: Number(r.amount?.value ?? 0), currency: r.amount?.currency_code ?? "", via: "PayPal" });
   }
   return new Response("ok");
 }

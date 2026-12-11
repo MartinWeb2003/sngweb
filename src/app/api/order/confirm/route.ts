@@ -28,14 +28,7 @@ export async function POST(req: Request) {
   // Paid: the scheduled "please pay" reminders must not go out.
   await cancelMails(row.reminder_ids ?? []);
 
-  const mail = paidEmail({
-    orderId: `#${row.id}`,
-    recipientName: row.recipient_name,
-    customerName: row.customer_name,
-    total: row.total_eur,
-    express: row.express,
-    video: row.video,
-  });
+  const mail = paidEmail(row);
   const sent = await sendMail({ to: row.customer_email, ...mail });
   return back(sent ? "ok" : "ok-bez-maila");
 }
