@@ -11,7 +11,7 @@ export interface Testimonial {
 }
 
 export const testimonials: Testimonial[] = [
-  { name: "Marica", text: "Brza isporuka, preporuke." },
+  { name: "Marica", text: "Brza isporuka, preporuke" },
   { name: "Ante", text: "Pjesma se svidjela majci", occasion: "pjesma za mamu" },
   { name: "Karlo", text: "Odličan poklon za samo 25 eura" },
   { name: "Luka", text: "Sviđa mi se" },
