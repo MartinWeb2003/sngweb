@@ -1,3 +1,4 @@
+import { Testimonials } from "@/components/Testimonials";
 import { paymentProvider } from "@/lib/checkout";
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
@@ -18,6 +19,7 @@ export default function HomePage() {
         <Hero />
         <ProductShowcase />
         <HowItWorks />
+        <Testimonials />
         {siteConfig.orderMode === "form" ? <OrderConfigurator checkout={paymentProvider()} /> : <OrderGuide />}
         <Faq />
         <CtaSection />

@@ -1,3 +1,4 @@
+import { Testimonials } from "./Testimonials";
 import { paymentProvider } from "@/lib/checkout";
 import type { Metadata } from "next";
 import { getLanding } from "@/config/landings";
@@ -54,6 +55,7 @@ export function LandingPage({ slug }: { slug: string }) {
 
         <ProductShowcase highlight={l.product} />
         <HowItWorks />
+        <Testimonials />
         {siteConfig.orderMode === "form" ? (
           <OrderConfigurator checkout={paymentProvider()} defaultOccasion={l.defaultOccasion} defaultVideo={l.defaultVideo} />
         ) : (
