@@ -17,5 +17,5 @@ export const testimonials: Testimonial[] = [
   { name: "Luka", text: "Sviđa mi se" },
   { name: "Lana", text: "Preporuke, dobro smo se nasmijali", occasion: "šala za ekipu" },
   { name: "Katica", text: "Dosta dobro, preporucit cu prijateljima" },
-  { text: "Pristojni ljudi i brzo smo dobili pjesmu." },
+  { name: "Ivana", text: "Pristojni ljudi i brzo smo dobili pjesmu" },
 ];
