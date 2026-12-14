@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 
 /**
  * Secret test orders: typing the test code as the recipient (or customer) name makes the order cost
- * TEST_PRICE and labels it TEST everywhere, so the whole payment flow can be tried with real money for a
+ * TEST_PRICE (0,50 €, Stripe's minimum) and labels it TEST everywhere, so the whole payment flow can be tried with real money for a
  * few cents. Only the code's SHA-256 is stored here, so the code itself isn't readable in the repo.
  * Change the code: node -e "console.log(require('crypto').createHash('sha256').update('newcode').digest('hex'))"
  */

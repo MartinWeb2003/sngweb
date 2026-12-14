@@ -3,7 +3,7 @@ import type { OrderLine, OrderPayload } from "@/types/order";
 
 /** Price breakdown, shared by the form (live total) and the API route (authoritative total). */
 /** Price of a secret test order (see lib/test-order.ts). */
-export const TEST_PRICE = 0.1;
+export const TEST_PRICE = 0.5; // Stripe's minimum charge in EUR
 
 export function priceLines(opts: { video: boolean; express: boolean; test?: boolean }): OrderLine[] {
   if (opts.test) return [{ label: "TEST narudžba", price: TEST_PRICE }];
