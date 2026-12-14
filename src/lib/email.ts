@@ -4,7 +4,6 @@ import type { OrderRow } from "./db";
 import { confirmEnabled, payLinkUrl } from "./sign";
 import { checkoutMethods, onlineCheckout } from "./checkout";
 import { formatDateHr, orDefault, priceLines } from "./order";
-import { isTestOrder } from "./test-order";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -153,15 +152,14 @@ export function paidOwnerEmail(r: OrderRow, via: string) {
   const orderId = `#${r.id}`;
   const total = r.total_eur;
   const preko = via === "PayPal" ? "PayPala" : via === "Stripe" ? "Stripea" : via;
-  const test = isTestOrder(r);
-  const subject = `${test ? "TEST " : ""}PLAĆENO ${formatPrice(total)}: ${order.occasion || "pjesma"} za ${order.recipientName} (${orderId})${order.express ? " | HITNO" : ""}`;
+  const subject = `PLAĆENO ${formatPrice(total)}: ${order.occasion || "pjesma"} za ${order.recipientName} (${orderId})${order.express ? " | HITNO" : ""}`;
   const banner = `<div style="border:2px solid #16a34a;background:#f0fdf4;border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:14px;line-height:1.55">
 <div style="font-weight:700;color:#15803d;margin-bottom:4px">Plaćeno ${formatPrice(total)} preko ${esc(preko)}</div>
 ${esc(via)} je potvrdio plaćanje (${esc(paidAt(r))}). Narudžba je potvrđena, kupac je dobio potvrdu i možeš krenuti s izradom.${
     order.express ? `<br><b style="color:#d8442a">HITNO: isporuka isti dan.</b>` : ""
-  }${test ? `<br><b style="color:#d8442a">TEST narudžba (tajni kod), ne radi pjesmu.</b>` : ""}
+  }
 </div>`;
-  const html = shell(`Nova plaćena narudžba ${esc(orderId)}`, `${banner}\n${briefHtml(order, priceLines({ ...order, test }), total)}`);
+  const html = shell(`Nova plaćena narudžba ${esc(orderId)}`, `${banner}\n${briefHtml(order, priceLines(order), total)}`);
   const text = [`PLAĆENO ${formatPrice(total)} preko ${preko}: narudžba ${orderId} je potvrđena, kreni s izradom.`, ...briefText(order, total)]
     .filter(Boolean)
     .join("\n");
@@ -207,10 +205,9 @@ function paymentBlock(orderId: string, total: number) {
 export function reminderEmail({ orderId, order, total, step }: { orderId: string; order: OrderPayload; total: number; step: 1 | 2 }) {
   const who = esc(order.recipientName);
   const subject =
-    (isTestOrder(order) ? "[TEST] " : "") +
-    (step === 1
+    step === 1
       ? `Narudžba ${orderId} još nije potvrđena: plaćanje nije dovršeno`
-      : `Zadnji podsjetnik: pjesma za ${order.recipientName} još nije naručena`);
+      : `Zadnji podsjetnik: pjesma za ${order.recipientName} još nije naručena`;
   const intro =
     step === 1
       ? `Započeo/la si narudžbu pjesme za <b>${who}</b>, ali plaćanje nije dovršeno. Zato narudžba <b>${esc(orderId)}</b> još nije potvrđena i s izradom nismo krenuli. Dovrši plaćanje od <b>${formatPrice(total)}</b> i odmah krećemo.`
@@ -249,7 +246,7 @@ export function paidEmail(r: OrderRow) {
   const orderId = `#${r.id}`;
   const eta = r.express ? siteConfig.delivery.express : `za ${siteConfig.delivery.standard}`;
   const files = r.video ? "MP3 i MP4 stižu" : "MP3 stiže";
-  const subject = `${isTestOrder(r) ? "[TEST] " : ""}Narudžba potvrđena: pjesma za ${r.recipient_name} (${orderId})`;
+  const subject = `Narudžba potvrđena: pjesma za ${r.recipient_name} (${orderId})`;
   const html = shell(
     `Hvala${r.customer_name ? `, ${esc(r.customer_name)}` : ""}! Narudžba je potvrđena`,
     `<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Plaćanje od <b>${formatPrice(r.total_eur)}</b> je uspjelo i tvoja narudžba <b>${esc(orderId)}</b> je potvrđena. Krećemo s izradom pjesme za <b>${esc(r.recipient_name)}</b>.</p>

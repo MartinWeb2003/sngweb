@@ -21,8 +21,6 @@ export interface CheckoutInput {
   customerEmail: string;
   video: boolean;
   express: boolean;
-  /** Secret test order: TEST_PRICE, labelled TEST. */
-  test?: boolean;
 }
 
 /** Creates a Checkout Session for an order and returns its URL (valid for 24 h), or null on failure. */
@@ -36,14 +34,14 @@ export async function createCheckout(o: CheckoutInput): Promise<string | null> {
       customer_email: o.customerEmail,
       client_reference_id: id,
       metadata: { order_id: id },
-      payment_intent_data: { description: `${o.test ? "TEST " : ""}Narudžba ${id}`, metadata: { order_id: id } },
+      payment_intent_data: { description: `Narudžba ${id}`, metadata: { order_id: id } },
       // Same server-side prices as the order itself, one line per item.
       line_items: priceLines(o).map((l, i) => ({
         quantity: 1,
         price_data: {
           currency: "eur",
           unit_amount: Math.round(l.price * 100),
-          product_data: o.test ? { name: "TEST" } : i === 0 ? { name: `Pjesma za ${o.recipientName}`.slice(0, 120), description: l.label } : { name: l.label },
+          product_data: i === 0 ? { name: `Pjesma za ${o.recipientName}`.slice(0, 120), description: l.label } : { name: l.label },
         },
       })),
       success_url: `${base}/hvala?id=${encodeURIComponent(id)}&session_id={CHECKOUT_SESSION_ID}`,
