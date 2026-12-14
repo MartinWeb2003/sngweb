@@ -1,5 +1,6 @@
 import "server-only";
 import { after } from "next/server";
+import { recordEvent } from "./analytics-server";
 import { markPaid, getOrder } from "./db";
 import { paidEmail, paidOwnerEmail } from "./email";
 import { cancelMails, ownerAddress, sendMail } from "./mail";
@@ -33,6 +34,7 @@ export async function fulfillPaid(orderId: string, paid: VerifiedPayment): Promi
   if (!row) return "already";
   await cancelMails(row.reminder_ids ?? []);
   after(() => sendPurchaseEvent(row));
+  after(() => recordEvent({ name: "paid", props: { iznos: Number(row.total_eur), preko: paid.via, video: row.video, express: row.express } }));
   await Promise.all([
     sendMail({ to: row.customer_email, replyTo: ownerAddress(), ...paidEmail(row) }),
     sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...paidOwnerEmail(row, paid.via) }),

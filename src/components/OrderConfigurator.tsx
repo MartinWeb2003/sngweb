@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, Mail, Plus, ShieldCheck, Video, Zap } from "lucide-react";
 import { formatPrice, musicStyles, occasions, paymentNote, recipientLine, revolutPayUrl, siteConfig } from "@/config/site";
 import { prigodaPresets, PRIGODA_PARAM } from "@/config/products";
+import { track } from "@/lib/analytics";
 import { getAttribution } from "@/lib/attribution";
 import { CONSENT_EVENT } from "@/lib/consent";
 import { currentFbc, trackEvent, trackingAllowed } from "@/lib/meta-pixel";
@@ -65,7 +66,12 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
   const lines = priceLines(order);
   const total = totalOf(lines);
 
+  const startedRef = useRef(false);
   const set = <K extends keyof OrderPayload>(key: K, value: OrderPayload[K]) => {
+    if (!startedRef.current && key !== "website") {
+      startedRef.current = true;
+      track("form_start", { polje: key });
+    }
     setOrder((o) => ({ ...o, [key]: value }));
     setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
   };
@@ -103,6 +109,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
 
   // Meta "ViewContent": once per page view, when the order section scrolls into view.
   const viewedRef = useRef(false);
+  const seenRef = useRef(false); // our own analytics: counts every visitor, consent or not
   const totalRef = useRef(total);
   useEffect(() => {
     totalRef.current = total;
@@ -113,7 +120,11 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
     const io = new IntersectionObserver(
       (entries) => {
         if (viewedRef.current || !entries.some((e) => e.isIntersecting)) return;
-        if (!trackingAllowed()) return; // no consent (yet): nothing is sent
+        if (!seenRef.current) {
+          seenRef.current = true;
+          track("form_view");
+        }
+        if (!trackingAllowed()) return; // no consent (yet): nothing is sent to Meta
         viewedRef.current = true;
         trackEvent(
           "ViewContent",

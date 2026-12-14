@@ -21,7 +21,11 @@ const sections: { id?: string; h: string; p: string }[] = [
   },
   {
     h: "Plaćanje",
-    p: "Plaćaš preko službene Revolut stranice. Podatke o kartici ne vidimo, od uplate vidimo samo ime, iznos i opis plaćanja.",
+    p: "Plaćaš na službenoj stranici pružatelja plaćanja (Stripe). Podatke o kartici ne vidimo, od uplate vidimo samo ime, iznos i opis plaćanja.",
+  },
+  {
+    h: "Statistika posjeta",
+    p: "Brojimo posjete i nekoliko radnji na stranici (koje stranice se otvaraju, odakle je posjet došao, uređaj, država te dolazak do obrasca i narudžbu) u vlastitoj bazi, bez kolačića i bez spremanja tvoje IP adrese. Posjetitelja prepoznajemo samo unutar istog dana, preko sažetka (hash) koji se svaki dan mijenja, pa te ne možemo pratiti iz dana u dan ni povezati s tobom. Ništa od toga ne dijelimo. Što upišeš u obrazac ne bilježimo.",
   },
   {
     h: "Koliko čuvamo",

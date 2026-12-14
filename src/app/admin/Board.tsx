@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  BarChart3,
   CalendarDays,
   Check,
   Copy,
@@ -137,6 +139,12 @@ export function Board({ initial }: { initial: OrderRow[] }) {
         <div className="mx-auto flex max-w-[96rem] flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
           <Logo />
           <span className="font-display text-lg font-bold text-ink-soft">/ Narudžbe</span>
+          <Link
+            href="/admin/statistika"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-semibold hover:border-ink/30"
+          >
+            <BarChart3 className="size-4" /> Statistika
+          </Link>
           <div className="ml-auto flex flex-1 items-center justify-end gap-2 sm:flex-none">
             <label className="relative flex-1 sm:w-72 sm:flex-none">
               <span className="sr-only">Pretraži</span>

@@ -6,6 +6,7 @@ import { canCancelMails, cancelMails, scheduleMail, sendMail, ownerAddress } fro
 import { confirmEnabled, confirmUrl, payLinkUrl } from "@/lib/sign";
 import { openCheckout, paymentProvider } from "@/lib/checkout";
 import { requestContext, sendCapiEvent } from "@/lib/meta-capi";
+import { recordEvent, requestFacts } from "@/lib/analytics-server";
 import { orderEventId, priceLines, totalOf, validateOrder } from "@/lib/order";
 import type { OrderPayload, OrderResponse } from "@/types/order";
 
@@ -162,6 +163,10 @@ export async function POST(req: Request) {
   }
 
   const provider = paymentProvider();
+  if (stored && total > 0) {
+    const facts = requestFacts(req);
+    after(() => recordEvent({ name: "order", path: "/", props: { iznos: total, video: order.video, express: order.express }, ...facts }));
+  }
 
   // PayPal / Stripe: nothing is confirmed here. The order waits unpaid in the database, nobody gets an
   // order e-mail, and the buyer goes straight to payment. Only a payment the provider confirms (and that

@@ -4,9 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Cookie } from "lucide-react";
+import { track } from "@/lib/analytics";
 import { captureAttribution } from "@/lib/attribution";
 import { CONSENT_EVENT, CONSENT_OPEN_EVENT, getConsent, setConsent, type Consent } from "@/lib/consent";
 import { loadPixel, PIXEL_ID, revokePixel, trackEvent } from "@/lib/meta-pixel";
+import { PRESELECT_EVENT } from "@/lib/preselect";
+import type { PreselectDetail } from "@/types/order";
 
 function subscribeConsent(cb: () => void) {
   window.addEventListener(CONSENT_EVENT, cb);
@@ -33,6 +36,19 @@ export function Tracking() {
     const onOpen = () => setReopened(true);
     window.addEventListener(CONSENT_OPEN_EVENT, onOpen);
     return () => window.removeEventListener(CONSENT_OPEN_EVENT, onOpen);
+  }, []);
+
+  // Cookieless analytics (our own database, no consent needed): every page view and package pick.
+  useEffect(() => {
+    if (!isPrivate) track("pageview");
+  }, [pathname, isPrivate]);
+  useEffect(() => {
+    const onPick = (e: Event) => {
+      const d = (e as CustomEvent<PreselectDetail>).detail ?? {};
+      track("package_pick", { paket: d.video ? "pjesma + video" : "pjesma", ...(d.express ? { express: true } : {}), ...(d.occasion ? { prigoda: d.occasion } : {}) });
+    };
+    window.addEventListener(PRESELECT_EVENT, onPick);
+    return () => window.removeEventListener(PRESELECT_EVENT, onPick);
   }, []);
 
   // PageView on first load, on every client-side navigation, and right after the visitor accepts.
