@@ -59,7 +59,7 @@ export const siteConfig = {
    * "stripe" (card, Apple Pay, Google Pay; needs STRIPE_SECRET_KEY) or "revolut" (revolut.me link).
    * Without the chosen provider's keys the site uses Revolut. Webhooks stay on for checkouts already opened.
    */
-  checkout: "paypal" as "stripe" | "paypal" | "revolut",
+  checkout: "stripe" as "stripe" | "paypal" | "revolut",
   /**
    * "manual": no order form; the order section explains how to pay (Revolut link or bank transfer to the IBAN)
    * and e-mail the details (components/OrderGuide). "form": the order form with online checkout (OrderConfigurator).
