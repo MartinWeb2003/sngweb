@@ -6,6 +6,7 @@ import { formatPrice, paymentNote, recipientLine, revolutPayUrl, siteConfig } fr
 import { prigodaPresets, PRIGODA_PARAM } from "@/config/products";
 import { trackEvent } from "@/lib/meta-pixel";
 import { priceLines, totalOf } from "@/lib/order";
+import { SongPrice } from "./Price";
 import { PRESELECT_EVENT } from "@/lib/preselect";
 import { Hub3Code } from "./Hub3Code";
 import type { PreselectDetail } from "@/types/order";
@@ -177,7 +178,7 @@ export function OrderGuide({ defaultOccasion, defaultVideo, heading = "Kako naru
                 <Check className="size-5" />
               </span>
               <span className="flex-1 font-semibold">Personalizirana pjesma (MP3)</span>
-              <span className="font-semibold">{formatPrice(p.baseSong)}</span>
+              <span className="font-semibold"><SongPrice /></span>
             </div>
             <Toggle on={video} set={setVideo} icon={Video} label="Animirani video (MP4)" price={p.videoAddon} />
             <Toggle on={express} set={setExpress} icon={Zap} label={`Hitna izrada, gotovo ${siteConfig.delivery.express}`} price={p.expressAddon} />

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { ArrowRight, LayoutGrid } from "lucide-react";
 import { HeroVisual } from "./HeroVisual";
+import { SongPrice } from "./Price";
+import { SaleCard } from "./SaleCard";
 
 interface HeroProps {
   title?: ReactNode;
@@ -21,7 +23,15 @@ export function Hero({
       <span className="block animate-title-in text-coral [animation-delay:350ms]">pjesmu.</span>
     </>
   ),
-  subtitle = "Napisanu samo za njih, s njihovim imenom i vašim internim forama. Uz animirani video za WhatsApp i Viber. Već od 15 €.",
+  subtitle = (
+    <>
+      Napisanu samo za njih, s njihovim imenom i vašim internim forama. Uz animirani video za WhatsApp i Viber. Već od{" "}
+      <b className="text-ink">
+        <SongPrice />
+      </b>
+      .
+    </>
+  ),
   poster = "/samples/hero-ivan.webp",
   posterAlt = "Primjer animirane video čestitke: obiteljski chat s tekstom rođendanske pjesme za Ivana",
   bubbles = ["Ivane, Ivane, sretan ti rođendan!", "Sto godina živio!"],
@@ -42,6 +52,8 @@ export function Hero({
             {title}
           </h1>
           <p className="mt-8 max-w-xl animate-rise text-lg [animation-delay:150ms] leading-relaxed text-ink-soft text-pretty">{subtitle}</p>
+
+          <SaleCard className="mt-8 animate-rise [animation-delay:250ms]" />
 
           <div className="mt-8 flex animate-rise flex-col gap-3 [animation-delay:300ms] sm:flex-row">
             <a

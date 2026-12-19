@@ -35,7 +35,7 @@ ${body}
 
 function priceTable(lines: OrderLine[], total: number) {
   return `<table style="width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:14px">
-${lines.map((l) => `<tr><td style="padding:4px 12px 4px 0;vertical-align:top">${esc(l.label)}</td><td style="padding:4px 0;text-align:right;vertical-align:top;white-space:nowrap;width:1%">${formatPrice(l.price)}</td></tr>`).join("")}
+${lines.map((l) => `<tr><td style="padding:4px 12px 4px 0;vertical-align:top">${esc(l.label)}</td><td style="padding:4px 0;text-align:right;vertical-align:top;white-space:nowrap;width:1%">${l.was ? `<s style="color:#999">${formatPrice(l.was)}</s> ` : ""}${l.price === 0 ? "gratis" : formatPrice(l.price)}</td></tr>`).join("")}
 <tr><td style="padding:8px 0;border-top:1px solid #efe3d3;font-weight:700">Ukupno za uplatu</td><td style="padding:8px 0;border-top:1px solid #efe3d3;text-align:right;font-weight:700;color:#d8442a;white-space:nowrap;width:1%">${formatPrice(total)}</td></tr>
 </table>`;
 }

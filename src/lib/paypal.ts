@@ -58,7 +58,7 @@ interface PaypalOrder {
 /** Creates a PayPal order for one of ours and returns the page to send the buyer to, or null on failure. */
 export async function createPaypalOrder(o: CheckoutInput): Promise<string | null> {
   const id = dbId(o.orderId);
-  const lines = priceLines(o);
+  const lines = priceLines(o).filter((l) => l.price > 0);
   const total = totalOf(lines);
   const base = siteConfig.siteUrl;
   try {

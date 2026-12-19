@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { formatPrice, siteConfig } from "@/config/site";
+import { siteConfig } from "@/config/site";
+import { SongPrice } from "./Price";
 
 const lines: { text: string; accent?: boolean }[][] = [
   [{ text: "Jedna" }, { text: "pjesma." }],
@@ -104,7 +105,7 @@ export function CtaSection() {
           className={`mx-auto mt-8 max-w-xl text-lg leading-relaxed text-white/70 sm:text-xl ${on("animate-rise")}`}
           style={{ animationDelay: "1250ms" }}
         >
-          Upiši ime i par riječi o njima, ostalo je na nama. Od {formatPrice(siteConfig.pricing.baseSong)}, uz hitnu izradu
+          Upiši ime i par riječi o njima, ostalo je na nama. Od <SongPrice wasClassName="text-white/45" />, uz hitnu izradu
           gotovo {siteConfig.delivery.express}.
         </p>
 

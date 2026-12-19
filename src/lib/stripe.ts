@@ -36,7 +36,7 @@ export async function createCheckout(o: CheckoutInput): Promise<string | null> {
       metadata: { order_id: id },
       payment_intent_data: { description: `Narudžba ${id}`, metadata: { order_id: id } },
       // Same server-side prices as the order itself, one line per item.
-      line_items: priceLines(o).map((l, i) => ({
+      line_items: priceLines(o).filter((l) => l.price > 0).map((l, i) => ({
         quantity: 1,
         price_data: {
           currency: "eur",

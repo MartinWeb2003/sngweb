@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
-import { formatPrice, siteConfig } from "@/config/site";
+import { siteConfig } from "@/config/site";
+import { SongPrice } from "./Price";
 import { Logo } from "./Logo";
 
 const links = [
@@ -50,7 +51,7 @@ export function Navbar() {
             href="/#narudzba"
             className="ml-3 inline-flex min-h-11 items-center rounded-full bg-coral px-5 text-sm font-semibold text-white shadow-sm hover:bg-coral-dark"
           >
-            Naruči pjesmu, {formatPrice(siteConfig.pricing.baseSong)}
+            <span>Naruči pjesmu, <SongPrice wasClassName="opacity-70" /></span>
           </Link>
         </div>
 
@@ -86,7 +87,7 @@ export function Navbar() {
             onClick={() => setOpen(false)}
             className="mt-6 flex min-h-12 items-center justify-center rounded-full bg-coral font-semibold text-white"
           >
-            Naruči pjesmu, {formatPrice(siteConfig.pricing.baseSong)}
+            <span>Naruči pjesmu, <SongPrice wasClassName="opacity-70" /></span>
           </Link>
         </div>
       )}

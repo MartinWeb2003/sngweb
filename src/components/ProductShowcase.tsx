@@ -16,7 +16,8 @@ import {
   PartyPopper,
   type LucideIcon,
 } from "lucide-react";
-import { formatPrice, siteConfig } from "@/config/site";
+import { siteConfig } from "@/config/site";
+import { SongPrice } from "./Price";
 import { products, type Product, type ProductIcon, type ProductId } from "@/config/products";
 import { preselect } from "@/lib/preselect";
 
@@ -56,7 +57,7 @@ export function ProductShowcase({
             <p className="mt-4 text-lg leading-relaxed text-white/70">{intro}</p>
           </div>
           <p className="shrink-0 text-white/60">
-            Sve od <span className="font-display text-2xl font-extrabold text-white">{formatPrice(siteConfig.pricing.baseSong)}</span>
+            Sve od <span className="font-display text-2xl font-extrabold text-white"><SongPrice wasClassName="text-lg text-white/50" /></span>
           </p>
         </div>
 

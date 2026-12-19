@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans, Syne } from "next/font/google";
-import { formatPrice, siteConfig } from "@/config/site";
+import { formatPrice, siteConfig, songPrice } from "@/config/site";
 import { PendingOrderBar } from "@/components/PendingOrderBar";
+import { SaleBanner } from "@/components/SaleBanner";
 import { JsonLd } from "@/components/JsonLd";
 import { Tracking } from "@/components/Tracking";
 import "./globals.css";
@@ -15,8 +16,11 @@ const jakarta = Plus_Jakarta_Sans({
 });
 const syne = Syne({ variable: "--font-syne", subsets: ["latin", "latin-ext"], weight: ["700"], display: "swap" });
 
+// Re-render pages every 10 minutes so sale prices switch back on their own when the sale ends.
+export const revalidate = 600;
+
 const title = "Personalizirana pjesma po narudžbi i animirana video čestitka | moja pjesma";
-const description = `Pjesma kao poklon, napisana samo za njih: imena, uspomene i interne fore u originalnoj pjesmi već od ${formatPrice(siteConfig.pricing.baseSong)}. Uz to animirana video čestitka ili pozivnica spremna za WhatsApp i Viber.`;
+const description = `Pjesma kao poklon, napisana samo za njih: imena, uspomene i interne fore u originalnoj pjesmi već od ${formatPrice(songPrice())}. Uz to animirana video čestitka ili pozivnica spremna za WhatsApp i Viber.`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.siteUrl),
@@ -73,11 +77,11 @@ const organizationLd = {
       areaServed: { "@type": "Country", name: "Hrvatska" },
       availableLanguage: "hr",
       offers: [
-        { "@type": "Offer", name: "Personalizirana pjesma (MP3)", price: p.baseSong, priceCurrency: "EUR" },
+        { "@type": "Offer", name: "Personalizirana pjesma (MP3)", price: songPrice(), priceCurrency: "EUR" },
         {
           "@type": "Offer",
           name: "Pjesma + animirani video (MP4)",
-          price: p.baseSong + p.videoAddon,
+          price: songPrice() + p.videoAddon,
           priceCurrency: "EUR",
         },
         { "@type": "Offer", name: "Hitna izrada, isporuka isti dan", price: p.expressAddon, priceCurrency: "EUR" },
@@ -92,6 +96,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-dvh font-sans">
         <JsonLd data={organizationLd} />
         <PendingOrderBar />
+        <SaleBanner />
         {children}
         <Tracking />
       </body>

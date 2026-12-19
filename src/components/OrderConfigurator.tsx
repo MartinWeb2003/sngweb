@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, Mail, Plus, ShieldCheck, Video, Zap } from "lucide-react";
-import { formatPrice, musicStyles, occasions, paymentNote, recipientLine, revolutPayUrl, siteConfig } from "@/config/site";
+import { formatPrice, musicStyles, occasions, paymentNote, recipientLine, revolutPayUrl, saleOn, siteConfig } from "@/config/site";
+import { SongPrice } from "./Price";
 import { prigodaPresets, PRIGODA_PARAM } from "@/config/products";
 import { track } from "@/lib/analytics";
 import { getAttribution } from "@/lib/attribution";
@@ -65,6 +66,9 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
 
   const lines = priceLines(order);
   const total = totalOf(lines);
+  const regularTotal = lines.reduce((s, l) => s + (l.was ?? l.price), 0);
+  const sale = saleOn();
+  const expressPromo = sale && siteConfig.sale.freeExpressWithVideo;
 
   const startedRef = useRef(false);
   const set = <K extends keyof OrderPayload>(key: K, value: OrderPayload[K]) => {
@@ -340,8 +344,14 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
                 <fieldset>
                   <legend className="font-display text-base font-bold">Želiš još nešto? Klikni da dodaš</legend>
                   <p className="mb-3 mt-1 text-sm text-ink-soft">
-                    Bez dodataka dobivaš pjesmu (MP3) za {formatPrice(siteConfig.pricing.baseSong)}. Video i hitna izrada se ne
+                    Bez dodataka dobivaš pjesmu (MP3) za <SongPrice />. Video i hitna izrada se ne
                     dodaju sami, označi ih ako ih želiš.
+                    {expressPromo && (
+                      <>
+                        {" "}
+                        <b className="text-coral-dark">{siteConfig.sale.name}: uz video je hitna izrada gratis.</b>
+                      </>
+                    )}
                   </p>
                   <div className="grid gap-3 pt-1 sm:grid-cols-2">
                     <AddOn
@@ -358,8 +368,18 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
                       onChange={(v) => set("express", v)}
                       icon={<Zap className="size-5" />}
                       title="Hitna izrada"
-                      text={`Gotovo ${siteConfig.delivery.express}`}
-                      price={`+${formatPrice(siteConfig.pricing.expressAddon)}`}
+                      text={expressPromo && !order.video ? "Gratis uz animirani video" : `Gotovo ${siteConfig.delivery.express}`}
+                      price={
+                        expressPromo && order.video ? (
+                          <>
+                            <s className="text-sm font-normal text-ink-soft">+{formatPrice(siteConfig.pricing.expressAddon)}</s>{" "}
+                            <span className="text-coral-dark">gratis</span>
+                          </>
+                        ) : (
+                          `+${formatPrice(siteConfig.pricing.expressAddon)}`
+                        )
+                      }
+                      badge={expressPromo ? (order.video ? "Gratis uz video" : "Akcija") : undefined}
                     />
                   </div>
                 </fieldset>
@@ -459,7 +479,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
                 {soon && !order.express && (
                   <div className="flex flex-col gap-3 rounded-2xl bg-amber-soft p-4 text-sm sm:flex-row sm:items-center" role="status">
                     <p className="flex-1">
-                      <b>Proslava je uskoro!</b> Dodaj hitnu izradu (+{formatPrice(siteConfig.pricing.expressAddon)}) za isporuku danas.
+                      <b>Proslava je uskoro!</b> Dodaj hitnu izradu ({expressPromo && order.video ? "gratis uz video" : `+${formatPrice(siteConfig.pricing.expressAddon)}`}) za isporuku danas.
                     </p>
                     <button
                       type="button"
@@ -502,7 +522,15 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
               <div className="sticky bottom-0 z-10 flex items-center gap-3 rounded-b-3xl border-t border-line bg-white/95 px-5 py-4 backdrop-blur sm:px-8">
                 <div className="min-w-0 flex-1" aria-live="polite">
                   <span className="block text-xs text-ink-soft">Ukupno za uplatu</span>
-                  <span className="font-display text-2xl font-extrabold tabular-nums">{formatPrice(total)}</span>
+                  <span className="font-display text-2xl font-extrabold tabular-nums">
+                    {regularTotal > total && (
+                      <s className="mr-1.5 text-base font-semibold text-ink-soft">{formatPrice(regularTotal)}</s>
+                    )}
+                    {formatPrice(total)}
+                  </span>
+                  {regularTotal > total && (
+                    <span className="block text-xs font-semibold text-coral-dark">Štediš {formatPrice(regularTotal - total)}</span>
+                  )}
                 </div>
                 <button
                   type="submit"
@@ -541,7 +569,7 @@ function AddOn(props: {
   icon: ReactNode;
   title: string;
   text: string;
-  price: string;
+  price: ReactNode;
   badge?: string;
 }) {
   return (
@@ -699,7 +727,10 @@ function Confirmation({ done, order, onReset }: { done: Done; order: OrderPayloa
         {done.lines.map((l) => (
           <li key={l.label} className="flex justify-between gap-3">
             <span>{l.label}</span>
-            <span className="tabular-nums">{formatPrice(l.price)}</span>
+            <span className="tabular-nums">
+              {l.was && <s className="mr-1 text-ink-soft">{formatPrice(l.was)}</s>}
+              {l.price === 0 ? "gratis" : formatPrice(l.price)}
+            </span>
           </li>
         ))}
         <li className="pt-1 text-ink">

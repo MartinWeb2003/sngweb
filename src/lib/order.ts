@@ -1,12 +1,20 @@
-import { musicStyles, occasions, siteConfig } from "@/config/site";
+import { freeExpress, musicStyles, occasions, siteConfig, songPrice } from "@/config/site";
 import type { OrderLine, OrderPayload } from "@/types/order";
 
 /** Price breakdown, shared by the form (live total) and the API route (authoritative total). */
 export function priceLines(opts: { video: boolean; express: boolean }): OrderLine[] {
   const p = siteConfig.pricing;
-  const lines: OrderLine[] = [{ label: "Personalizirana pjesma (MP3)", price: p.baseSong }];
+  const song = songPrice();
+  const lines: OrderLine[] = [
+    { label: "Personalizirana pjesma (MP3)", price: song, ...(song < p.baseSong && { was: p.baseSong }) },
+  ];
   if (opts.video) lines.push({ label: "Animirani video / video pozivnica (MP4)", price: p.videoAddon });
-  if (opts.express) lines.push({ label: "Hitna izrada (isporuka isti dan)", price: p.expressAddon });
+  if (opts.express)
+    lines.push(
+      freeExpress(opts.video)
+        ? { label: "Hitna izrada (isporuka isti dan), gratis uz video", price: 0, was: p.expressAddon }
+        : { label: "Hitna izrada (isporuka isti dan)", price: p.expressAddon },
+    );
   return lines;
 }
 

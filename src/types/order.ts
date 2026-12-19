@@ -32,6 +32,8 @@ export interface Attribution {
 export interface OrderLine {
   label: string;
   price: number;
+  /** Regular price when the line is discounted (shown struck through). */
+  was?: number;
 }
 
 export type OrderResponse =
