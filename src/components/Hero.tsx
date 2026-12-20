@@ -4,6 +4,7 @@ import { showPrices, siteConfig } from "@/config/site";
 import { HeroVisual } from "./HeroVisual";
 import { FromPrice } from "./Price";
 import { SaleCard } from "./SaleCard";
+import { FreePreviewCard } from "./FreePreviewCard";
 
 interface HeroProps {
   title?: ReactNode;
@@ -60,14 +61,18 @@ export function Hero({
           </h1>
           <p className="mt-8 max-w-xl animate-rise text-lg [animation-delay:150ms] leading-relaxed text-ink-soft text-pretty">{subtitle}</p>
 
-          {showPrices() && <SaleCard className="mt-8 animate-rise [animation-delay:250ms]" />}
+          {showPrices() ? (
+            <SaleCard className="mt-8 animate-rise [animation-delay:250ms]" />
+          ) : (
+            <FreePreviewCard className="mt-8 animate-rise [animation-delay:250ms]" />
+          )}
 
           <div className="mt-8 flex animate-rise flex-col gap-3 [animation-delay:300ms] sm:flex-row">
             <a
               href="#narudzba"
               className="group inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-coral px-7 text-base font-semibold text-white shadow-[0_8px_24px_-8px_var(--color-coral)] hover:bg-coral-dark"
             >
-              {siteConfig.preview.enabled ? "Složi pjesmu, poslušaj besplatno" : "Složi svoju pjesmu"}
+              {siteConfig.preview.enabled ? "Poslušaj svoju pjesmu besplatno" : "Složi svoju pjesmu"}
               <ArrowRight className="size-5 transition-transform group-hover:translate-x-0.5" />
             </a>
             <a
@@ -80,7 +85,7 @@ export function Hero({
 
           <ul className="mt-5 flex animate-rise flex-wrap gap-x-4 gap-y-1.5 text-sm text-ink-soft [animation-delay:350ms]">
             {[
-              ...(siteConfig.preview.enabled ? [`Pregled od ${siteConfig.preview.seconds} s besplatno`] : []),
+              ...(siteConfig.preview.enabled ? ["Besplatan pregled, bez kartice"] : []),
               siteConfig.guarantee.short,
               `Pjesma + video ${siteConfig.delivery.express}`,
             ].map((t) => (

@@ -115,7 +115,7 @@ export function CtaSection() {
             href="#narudzba-forma"
             className="group inline-flex min-h-14 animate-glow items-center justify-center gap-2 rounded-full bg-coral px-8 text-lg font-semibold text-white hover:bg-coral-dark"
           >
-            Složi svoju pjesmu
+            {siteConfig.preview.enabled ? "Poslušaj svoju pjesmu besplatno" : "Složi svoju pjesmu"}
             <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
           </a>
         </div>

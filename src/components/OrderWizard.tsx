@@ -316,6 +316,11 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
       {redirect && <RedirectOverlay {...redirect} />}
       <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr]">
         <div className="lg:sticky lg:top-24 lg:self-start">
+          {previewOn && (
+            <span className="mb-4 inline-flex -rotate-2 items-center gap-1.5 rounded-full bg-amber px-3 py-1 text-sm font-extrabold uppercase tracking-wide text-ink">
+              <Headphones className="size-4" aria-hidden="true" /> 100 % besplatan pregled
+            </span>
+          )}
           <h2 className="font-display text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">{heading}</h2>
           <p className="mt-3 text-lg leading-relaxed text-ink-soft">
             {autoOn
@@ -548,7 +553,7 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
                       </>
                     ) : previewOn ? (
                       <>
-                        <Headphones className="size-5" /> {autoOn ? "Napravi mi besplatan pregled" : "Pošalji mi besplatan pregled"}
+                        <Headphones className="size-5" /> {autoOn ? "Poslušaj svoju pjesmu besplatno" : "Pošalji mi besplatan pregled"}
                       </>
                     ) : (
                       <>
@@ -557,6 +562,9 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
                     )}
                   </button>
                 </div>
+                {step === STEPS && previewOn && (
+                  <p className="mt-3 text-center text-sm font-medium text-ink-soft">Ne trebaš karticu i ništa ne plaćaš sada.</p>
+                )}
                 {step === STEPS && previewOn && !autoOn && (
                   <p className="mt-3 text-center text-sm text-ink-soft">
                     Žuri ti se?{" "}
