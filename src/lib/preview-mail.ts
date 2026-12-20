@@ -4,11 +4,14 @@ import { previewReadyEmail, previewReminderEmail } from "./email";
 import { canCancelMails, cancelMails, ownerAddress, scheduleMail, sendMail } from "./mail";
 import { previewPageUrl } from "./sign";
 
-/** Follow-ups after the preview: the next day, then three days later. Cancelled once the order is paid. */
-const REMINDER_DELAYS_MS = [24 * 3600_000, 72 * 3600_000];
+/**
+ * One follow-up, 3 hours after the preview, while the song is still fresh. Cancelled once the order is paid,
+ * which needs a Full access Resend key (with a sending-only key no follow-up is scheduled at all).
+ */
+const REMINDER_DELAYS_MS = [3 * 3600_000];
 
 /**
- * E-mails the customer the /pregled page and schedules two follow-ups (replacing earlier ones). Returns whether the
+ * E-mails the customer the /pregled page and schedules the follow-up (replacing earlier ones). Returns whether the
  * e-mail went out and the ids of the scheduled follow-ups (store them, or cancel them if they can't be stored).
  */
 export async function sendPreviewMails(row: OrderRow, previewUrl: string) {

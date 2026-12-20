@@ -328,7 +328,7 @@ export function previewReminderEmail(r: OrderRow, pageUrl: string, step: 1 | 2) 
   const subject = step === 1 ? "Jesi li poslušao/la svoju pjesmu?" : "Tvoja pjesma te još čeka";
   const intro =
     step === 1
-      ? `Jučer smo ti poslali prvih ${pv.seconds} sekundi pjesme za <b>${who}</b>. Ako ti se sviđa, cijela pjesma je jedan klik daleko (već od ${formatPrice(fromPrice())}). Ako bi nešto promijenio/la, samo odgovori na ovaj mail i ispravit ćemo besplatno.`
+      ? `Prije par sati nastao je početak pjesme za <b>${who}</b>. Ako ti se sviđa, cijela pjesma je jedan klik daleko i stiže na e-mail par minuta nakon plaćanja (već od ${formatPrice(fromPrice())}). Ako bi nešto promijenio/la, samo odgovori na ovaj mail i ispravit ćemo besplatno.`
       : `Pjesma za <b>${who}</b> i dalje te čeka. Odabereš paket (već od <b>${formatPrice(fromPrice())}</b>) i cijela pjesma stiže na e-mail. Ako si se predomislio/la, ovaj mail slobodno zanemari, ništa nisi dužan/na.`;
   const html = shell(
     step === 1 ? "Kako ti se čini pjesma?" : "Pjesma te još čeka",
