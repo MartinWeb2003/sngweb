@@ -21,6 +21,8 @@ export interface CheckoutInput {
   customerEmail: string;
   /** What to charge, one checkout line each (from priceLines, or the saved total for the pay-later link). */
   lines: OrderLine[];
+  /** Where "back" on the checkout page leads (the buyer's preview page for preview orders). Default: the order form. */
+  cancelUrl?: string;
 }
 
 /** Creates a Checkout Session for an order and returns its URL (valid for 24 h), or null on failure. */
@@ -45,7 +47,7 @@ export async function createCheckout(o: CheckoutInput): Promise<string | null> {
         },
       })),
       success_url: `${base}/hvala?id=${encodeURIComponent(id)}&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${base}/#narudzba`,
+      cancel_url: o.cancelUrl ?? `${base}/#narudzba`,
     });
     return session.url;
   } catch (e) {

@@ -45,6 +45,41 @@ export interface OrderRow {
   source_url?: string | null;
   // From supabase/004_payment_reminders.sql: ids of the scheduled "please pay" e-mails.
   reminder_ids?: string[] | null;
+  // From supabase/008_preview.sql.
+  flow?: "preview" | "pay" | null;
+  preview_url?: string | null;
+  preview_sent_at?: string | null;
+  gen?: GenState | null;
+  song_url?: string | null;
+  song_sent_at?: string | null;
+}
+
+/** One music task at Runware. */
+export interface GenTask {
+  uuid: string;
+  at: string;
+  status: "running" | "done" | "failed";
+  error?: string;
+}
+
+/** Automatic song state (orders.gen, from 008_preview.sql). See lib/songgen.ts. */
+export interface GenState {
+  stage: "tekst" | "glazba" | "gotovo" | "rucno";
+  at: string;
+  title?: string;
+  style?: string;
+  bpm?: number;
+  key?: string;
+  seed?: number;
+  /** Intro + chorus with the name: the preview. */
+  preview_lyrics?: string;
+  /** Everything after the preview chorus, for the full song. */
+  rest_lyrics?: string;
+  /** Shorter ending for the mini package. */
+  mini_rest_lyrics?: string;
+  preview?: GenTask;
+  full?: GenTask;
+  error?: string;
 }
 
 /** Ad attribution and Meta matching data saved with an order (columns from 003_ads_tracking.sql). */
@@ -86,11 +121,13 @@ export async function insertOrder(
   o: OrderPayload,
   total: number,
   tracking?: OrderTracking,
+  flow?: "preview" | "pay",
 ): Promise<"ok" | "duplicate" | "error"> {
-  const base = {
+  let row: Record<string, unknown> = {
     id: dbId(orderId),
     total_eur: total,
     package: o.package,
+    ...(flow && { flow }),
     video: o.video,
     express: o.express,
     recipient_name: o.recipientName,
@@ -101,35 +138,68 @@ export async function insertOrder(
     customer_name: o.customerName || null,
     customer_email: o.customerEmail,
     customer_phone: o.customerPhone || null,
+    ...tracking,
   };
-  const post = (row: object) => rest("orders", { method: "POST", prefer: "return=minimal", body: JSON.stringify(row) });
+  const post = () => rest("orders", { method: "POST", prefer: "return=minimal", body: JSON.stringify(row) });
 
-  let res = await post(tracking ? { ...base, ...tracking } : base);
-  // 007_packages.sql not run yet → save without the column and keep the package as a tag in front of the story.
-  if (res.status === 400) {
-    const text = await res.clone().text();
-    if (/package/i.test(text)) {
-      console.warn("[db] package column missing, run supabase/007_packages.sql. Tagging the story instead.");
-      const { package: pkg, ...rest } = base;
-      const tagged = { ...rest, story: `[paket:${pkg}] ${cleanStory(rest.story)}` };
-      res = await post(tracking ? { ...tagged, ...tracking } : tagged);
-    }
-  }
-  // 003_ads_tracking.sql not run yet → PostgREST rejects the unknown columns. Save the order without them.
-  if (tracking && res.status === 400) {
+  // A migration that has not run yet → PostgREST rejects the unknown column. Drop it and try again, so an
+  // order is never lost to a missing column (007: package, 003: tracking, 008: flow).
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const res = await post();
+    if (res.ok) return "ok";
+    if (res.status === 409) return "duplicate";
     const text = await res.text();
-    if (/column|PGRST204/i.test(text)) {
+    if (res.status !== 400 || !/column|PGRST204/i.test(text)) {
+      console.error("[db] insert failed:", res.status, text);
+      return "error";
+    }
+    if (/package/i.test(text) && "package" in row) {
+      console.warn("[db] package column missing, run supabase/008_preview.sql. Tagging the story instead.");
+      const { package: pkg, ...rest } = row;
+      row = { ...rest, story: `[paket:${pkg}] ${cleanStory(String(rest.story))}` };
+    } else if (/flow/i.test(text) && "flow" in row) {
+      console.warn("[db] flow column missing, run supabase/008_preview.sql.");
+      const { flow: _f, ...rest } = row;
+      void _f;
+      row = rest;
+    } else if (tracking && "utm_source" in row) {
       console.warn("[db] tracking columns missing, run supabase/003_ads_tracking.sql. Saving order without them.");
-      res = await post(base);
+      row = Object.fromEntries(Object.entries(row).filter(([k]) => !(k in tracking)));
     } else {
       console.error("[db] insert failed:", res.status, text);
       return "error";
     }
   }
-  if (res.ok) return "ok";
-  if (res.status === 409) return "duplicate";
-  console.error("[db] insert failed:", res.status, await res.text());
   return "error";
+}
+
+/**
+ * Stores the preview link on an order. Returns false when it could not be saved (008_preview.sql not run):
+ * the preview e-mail still goes out, the /pregled page then reads the link from its own URL.
+ */
+export async function savePreview(id: string, previewUrl: string, reminderIds: string[] = []): Promise<boolean> {
+  const res = await rest(`orders?id=eq.${encodeURIComponent(dbId(id))}`, {
+    method: "PATCH",
+    body: JSON.stringify({ preview_url: previewUrl, preview_sent_at: new Date().toISOString(), ...(reminderIds.length && { reminder_ids: reminderIds }) }),
+  });
+  if (!res.ok) console.error("[db] saving preview failed (run supabase/008_preview.sql):", res.status, await res.text());
+  return res.ok;
+}
+
+/** Uploads a preview file to the public "pregledi" bucket (008_preview.sql) and returns its public URL. */
+export async function uploadPreview(id: string, file: Blob, ext: string): Promise<string | { error: string }> {
+  const rand = crypto.randomUUID().slice(0, 8);
+  const name = `${dbId(id)}-${rand}.${ext}`;
+  const k = key()!;
+  const headers: Record<string, string> = { apikey: k, "Content-Type": file.type || "application/octet-stream", "x-upsert": "true" };
+  if (k.startsWith("eyJ")) headers.Authorization = `Bearer ${k}`;
+  const res = await fetch(`${url()}/storage/v1/object/pregledi/${name}`, { method: "POST", headers, body: file, cache: "no-store" });
+  if (!res.ok) {
+    const text = await res.text();
+    console.error("[db] preview upload failed:", res.status, text);
+    return { error: /bucket/i.test(text) ? "Spremnik 'pregledi' ne postoji. Pokreni supabase/008_preview.sql." : `Upload nije uspio (${res.status}).` };
+  }
+  return `${url()}/storage/v1/object/public/pregledi/${name}`;
 }
 
 export async function getOrder(id: string): Promise<OrderRow | null> {
@@ -207,4 +277,47 @@ export async function saveReminderIds(id: string, ids: string[]): Promise<boolea
   });
   if (!res.ok) console.error("[db] saving reminder ids failed:", res.status, await res.text());
   return res.ok;
+}
+
+/**
+ * PATCHes an order. `where` adds PostgREST filters (e.g. "preview_url=is.null") so only one of two racing
+ * requests wins; returns the updated row, or null when nothing matched or the update failed.
+ */
+export async function patchOrder(id: string, patch: Record<string, unknown>, where = ""): Promise<OrderRow | null> {
+  const res = await rest(`orders?id=eq.${encodeURIComponent(dbId(id))}${where ? `&${where}` : ""}`, {
+    method: "PATCH",
+    prefer: "return=representation",
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) {
+    console.error("[db] patch failed:", res.status, await res.text());
+    return null;
+  }
+  const rows = (await res.json()) as OrderRow[];
+  return rows[0] ?? null;
+}
+
+/** Number of orders matching PostgREST filters (for the generation limits). -1 when the count failed. */
+export async function countOrders(filters: string): Promise<number> {
+  const res = await rest(`orders?select=id&${filters}`, { method: "HEAD", prefer: "count=exact" });
+  const total = res.headers.get("content-range")?.split("/")[1];
+  return res.ok && total ? Number(total) : -1;
+}
+
+/** Downloads a file (e.g. a Runware result, whose URL expires) and keeps it in a public bucket. */
+export async function keepFile(srcUrl: string, bucket: "pregledi" | "pjesme", name: string): Promise<string | null> {
+  const src = await fetch(srcUrl, { cache: "no-store" }).catch(() => null);
+  if (!src?.ok) {
+    console.error("[db] download for storage failed:", src?.status, srcUrl.slice(0, 80));
+    return null;
+  }
+  const k = key()!;
+  const headers: Record<string, string> = { apikey: k, "Content-Type": src.headers.get("content-type") || "audio/mpeg", "x-upsert": "true" };
+  if (k.startsWith("eyJ")) headers.Authorization = `Bearer ${k}`;
+  const res = await fetch(`${url()}/storage/v1/object/${bucket}/${name}`, { method: "POST", headers, body: await src.blob(), cache: "no-store" });
+  if (!res.ok) {
+    console.error(`[db] upload to ${bucket} failed (run supabase/008_preview.sql):`, res.status, await res.text());
+    return null;
+  }
+  return `${url()}/storage/v1/object/public/${bucket}/${name}`;
 }

@@ -1,7 +1,27 @@
-import { Mail, PencilLine, Sparkles } from "lucide-react";
+import { Headphones, Mail, PencilLine, Sparkles } from "lucide-react";
 import { siteConfig } from "@/config/site";
 
-const steps = [
+const pv = siteConfig.preview;
+
+const previewSteps = [
+  {
+    icon: PencilLine,
+    title: "Odgovoriš na par pitanja (2 min)",
+    text: "Za koga je pjesma, kako se zove i jedna ili dvije sitnice o njima. Ne moraš lijepo pisati, od sitnica nastaju stihovi.",
+  },
+  {
+    icon: Headphones,
+    title: `Besplatno poslušaš prvih ${pv.seconds} s`,
+    text: `Pregled pjesme stiže na tvoj e-mail ${pv.eta}. Ništa ne plaćaš unaprijed, a ispravke su besplatne.`,
+  },
+  {
+    icon: Mail,
+    title: "Sviđa ti se? Platiš i stiže cijela",
+    text: `Platiš jednim klikom i gotov MP3 i video za WhatsApp stižu na e-mail, uz Pjesma + video već ${siteConfig.delivery.express}.`,
+  },
+];
+
+const classicSteps = [
   {
     icon: PencilLine,
     title: siteConfig.orderMode === "manual" ? "Uplati i pošalji par riječi (2 min)" : "Upiši ime i par riječi (1 min)",
@@ -21,6 +41,8 @@ const steps = [
     text: "Uz paket Pjesma + video već isti dan dobivaš gotov MP3 i MP4, spreman za puštanje na fešti ili slanje na WhatsApp.",
   },
 ];
+
+const steps = siteConfig.orderMode === "form" && pv.enabled ? previewSteps : classicSteps;
 
 export function HowItWorks() {
   return (

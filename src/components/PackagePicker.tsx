@@ -5,12 +5,23 @@ import { formatPrice } from "@/config/site";
 import { availablePackages, type PackageId } from "@/config/packages";
 
 /** Package choice at the top of the order form: one radio card per package, the picked one shows what's inside. */
-export function PackagePicker({ value, onChange, error }: { value: PackageId; onChange: (id: PackageId) => void; error?: string }) {
+export function PackagePicker({
+  value,
+  onChange,
+  error,
+  hideLegend,
+}: {
+  value: PackageId;
+  onChange: (id: PackageId) => void;
+  error?: string;
+  /** The order wizard already shows the title. */
+  hideLegend?: boolean;
+}) {
   const list = availablePackages();
   return (
     <fieldset>
-      <legend className="font-display text-base font-bold">Odaberi paket</legend>
-      <div role="radiogroup" className="mt-3 grid gap-2.5">
+      <legend className={hideLegend ? "sr-only" : "font-display text-base font-bold"}>Odaberi paket</legend>
+      <div role="radiogroup" className={`grid gap-2.5 ${hideLegend ? "" : "mt-3"}`}>
         {list.map((p) => {
           const on = p.id === value;
           return (

@@ -16,7 +16,7 @@ export function Pricing() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="font-display text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">Paketi i cijene</h2>
-          <p className="mt-3 text-lg leading-relaxed text-ink-soft">Jedna cijena, sve uključeno. Bez dodataka i skrivenih troškova.</p>
+          <p className="mt-3 text-lg leading-relaxed text-ink-soft">Jedna cijena, sve uključeno. Bez dodataka i skrivenih troškova.{siteConfig.preview.enabled && " Plaćaš tek kad besplatno poslušaš pregled."}</p>
         </div>
 
         <ul className="mt-12 grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-4">

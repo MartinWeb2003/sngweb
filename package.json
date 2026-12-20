@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "bwip-js": "^4.11.4",
     "lucide-react": "^1.81.0",
     "next": "16.4.6",

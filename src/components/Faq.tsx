@@ -5,13 +5,31 @@ import { JsonLd } from "./JsonLd";
 
 const d = siteConfig.delivery;
 
-/** The four questions people ask before paying (delivery time, sound, genre, payment). Built per render so sale prices stay current. */
+/** Questions people ask before paying (preview, money back, delivery, sound, genre, payment). Built per render so sale prices stay current. */
 const getFaqs = () => {
   const list = availablePackages()
     .map((pk) => `${pk.name} ${formatPrice(pk.price)}`)
     .join(", ");
   const prices = `Paketi: ${list}. Sve je uključeno u cijenu, bez dodataka.`;
+  const pv = siteConfig.preview;
+  const g = siteConfig.guarantee;
+  const previewFaqs =
+    siteConfig.orderMode === "form" && pv.enabled
+      ? [
+          {
+            q: "Mogu li čuti pjesmu prije plaćanja?",
+            a: pv.auto
+              ? `Možeš. Nakon što odgovoriš na par pitanja, prvih ${pv.seconds} sekundi pjesme (refren s imenom) slušaš ${pv.eta}, odmah na stranici, besplatno i bez obveze. Šaljemo ti ga i na e-mail. Ako ti se svidi, odabereš paket, platiš i cijela pjesma stiže na mail par minuta kasnije, kao nastavak pregleda.`
+              : `Možeš. Nakon što odgovoriš na par pitanja, prvih ${pv.seconds} sekundi pjesme šaljemo ti na e-mail ${pv.eta} (${pv.hours}), besplatno i bez obveze. Ako ti se svidi, platiš i dobivaš cijelu pjesmu. Ako ti se žuri, na kraju narudžbe možeš preskočiti pregled i odmah platiti.`,
+          },
+        ]
+      : [];
   return [
+  ...previewFaqs,
+  {
+    q: "Što ako im se ne svidi?",
+    a: `Ispravke su besplatne: krivo ime, fora koja fali ili drugi stil, samo nam javi. A ako ih pjesma ni onda ne dirne, javi nam se unutar ${g.days} dana od isporuke na ${siteConfig.ownerEmail} i vraćamo ti cijeli iznos.`,
+  },
   {
     q: "Koliko traje izrada?",
     a: `Paketi Pjesma + video i Obiteljski paket stižu na e-mail ${d.express}, uključeno u cijenu. Mini pjesmica i Video pozivnica stižu za ${d.standard} od uplate.`,
@@ -30,7 +48,7 @@ const getFaqs = () => {
       siteConfig.orderMode === "manual"
         ? `Uplatiš iznos Revolutom${siteConfig.paymentDetails.iban ? " ili običnom bankovnom uplatom na naš IBAN iz bilo koje banke" : ""}, s kodom narudžbe u opisu uplate, i pošalješ nam detalje na mail. ${prices} S izradom krećemo čim vidimo uplatu.`
         : siteConfig.checkout === "stripe"
-        ? `Nakon narudžbe plaćaš na službenoj Stripe stranici za plaćanje: karticom, Apple Payem ili Google Payem, bez registracije. Iznos je već upisan, a podatke kartice ne vidimo. ${prices} S izradom krećemo čim plaćanje prođe.`
+        ? `${siteConfig.preview.enabled ? (siteConfig.preview.auto ? "Kad poslušaš besplatni pregled, odabereš paket i plaćaš" : "Kad poslušaš besplatni pregled (ili odmah, ako ga preskočiš), plaćaš") : "Nakon narudžbe plaćaš"} na službenoj Stripe stranici za plaćanje: karticom, Apple Payem ili Google Payem, bez registracije. Iznos je već upisan, a podatke kartice ne vidimo. ${prices} S izradom krećemo čim plaćanje prođe.`
         : siteConfig.checkout === "paypal"
         ? `Nakon narudžbe plaćaš preko PayPala: karticom, bez PayPal računa, ili PayPalom. Iznos je već upisan. ${prices} S izradom krećemo čim plaćanje prođe.`
         : `Nakon narudžbe odmah dobivaš link za plaćanje preko službene Revolut stranice: karticom, Apple Payem ili Revolutom, bez registracije. ${prices} S izradom krećemo čim vidimo uplatu.`,

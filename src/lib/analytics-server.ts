@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
  * across days. Failures are logged and ignored: analytics never breaks a request.
  */
 
-export type EventName = "pageview" | "form_view" | "form_start" | "package_pick" | "order" | "paid";
+export type EventName = "pageview" | "form_view" | "form_start" | "package_pick" | "form_step" | "preview_view" | "preview_buy" | "order" | "paid";
 
 export interface EventRow {
   name: EventName;

@@ -48,3 +48,14 @@ export function payLinkUrl(orderId: string) {
   const id = dbId(orderId);
   return `${siteConfig.siteUrl}/plati?id=${encodeURIComponent(id)}&t=${signPay(id)}`;
 }
+
+/**
+ * The customer's preview page (/pregled): player, guarantee and pay button. Uses the pay token, since it only
+ * shows the customer's own order and leads to the same payment. `u` carries the preview link for orders saved
+ * before 008_preview.sql ran (the page prefers the link stored with the order).
+ */
+export function previewPageUrl(orderId: string, previewUrl?: string) {
+  const id = dbId(orderId);
+  const u = previewUrl ? `&u=${encodeURIComponent(previewUrl)}` : "";
+  return `${siteConfig.siteUrl}/pregled?id=${encodeURIComponent(id)}&t=${signPay(id)}${u}`;
+}

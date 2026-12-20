@@ -127,3 +127,12 @@ export function packageLabel(r: { package?: string | null; story?: string | null
   if (p) return p.name;
   return `${r.video ? "Pjesma + video" : "Pjesma"}${r.express ? ", hitno" : ""}`;
 }
+
+/**
+ * Packages offered on /pregled after a preview: invitations stay invitations; songs get the song packages
+ * (not the two-person bundle, whose second song needs its own details).
+ */
+export function previewOffers(r: { package?: string | null; story?: string | null; occasion?: string | null }, now?: Date) {
+  const invite = packageOfRow(r)?.id === "pozivnica";
+  return availablePackages(now).filter((p) => (invite ? p.id === "pozivnica" : p.id !== "pozivnica" && !p.twoPeople));
+}

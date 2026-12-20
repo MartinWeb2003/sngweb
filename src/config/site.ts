@@ -59,6 +59,36 @@ export const siteConfig = {
   },
 
   /**
+   * "Poslušaj prije plaćanja": the order form sends the order without payment, we make a ~60 s preview and send it
+   * from /admin (Pošalji pregled); the customer pays from the /pregled page. eta is the promise shown everywhere.
+   */
+  preview: {
+    enabled: true as boolean,
+    /**
+     * Automatic preview: the site writes the lyrics (Claude) and generates the preview (Runware, ACE-Step 1.5 XL)
+     * while the customer waits on /pregled. Needs ANTHROPIC_API_KEY and RUNWARE_API_KEY; without them, or with
+     * GENERATION_ENABLED=false, orders fall back to the manual preview from /admin.
+     */
+    auto: true as boolean,
+    /** Length of the preview: the song opens on the chorus with the name, so this is intro + chorus. */
+    seconds: 30,
+    /** Full song length after payment, by package (the preview is extended into it). */
+    fullSeconds: { mini: 60, default: 150 } as Record<string, number>,
+    /** How long the automatic preview takes, shown in the form and on the waiting screen. */
+    eta: "za minutu-dvije",
+    /** Manual fallback: when we make previews by hand. */
+    manualEta: "za nekoliko sati",
+    hours: "svaki dan od 8 do 22 h",
+  },
+
+  /** Money-back promise shown on the site, the preview page and in the FAQ. */
+  guarantee: {
+    title: "Ako ih ne dirne, vraćamo ti novac",
+    short: "Ako ih ne dirne, vraćamo novac",
+    days: 7,
+  },
+
+  /**
    * true  → the confirmation screen shows the payment details below right away.
    * false → it says we'll e-mail payment details within an hour.
    * Payment rows with an empty value are hidden; if all are empty the "we'll e-mail you" text is shown.

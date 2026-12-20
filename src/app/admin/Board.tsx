@@ -6,6 +6,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BarChart3,
+  Headphones,
+  Loader2,
+  Send,
   CalendarDays,
   Check,
   Copy,
@@ -231,7 +234,19 @@ export function Board({ initial }: { initial: OrderRow[] }) {
         </div>
       </main>
 
-      {current && <Detail order={current} now={now} onClose={() => setSelected(null)} onMove={(s) => void move(current.id, s)} />}
+      {current && (
+        <Detail
+          order={current}
+          now={now}
+          onClose={() => setSelected(null)}
+          onMove={(s) => void move(current.id, s)}
+          onUpdated={(row, text) => {
+            setOrders((list) => list.map((o) => (o.id === row.id ? row : o)));
+            setToast({ tone: "ok", text });
+          }}
+          onError={(text) => setToast({ tone: "error", text })}
+        />
+      )}
 
       {toast && (
         <div
@@ -295,6 +310,15 @@ function Card({ order: o, now, onOpen }: { order: OrderRow; now: number | null; 
               <Zap className="size-3" /> Hitno
             </span>
           )}
+          {o.status === "ceka_uplatu" && o.flow === "preview" && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${
+                o.preview_sent_at ? "bg-emerald-100 text-emerald-800" : "bg-amber text-ink"
+              }`}
+            >
+              <Headphones className="size-3" /> {o.preview_sent_at ? "Pregled poslan" : "Napravi pregled"}
+            </span>
+          )}
           {o.event_date && (
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
@@ -318,11 +342,15 @@ function Detail({
   now,
   onClose,
   onMove,
+  onUpdated,
+  onError,
 }: {
   order: OrderRow;
   now: number | null;
   onClose: () => void;
   onMove: (s: OrderStatus) => void;
+  onUpdated: (row: OrderRow, text: string) => void;
+  onError: (text: string) => void;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -356,6 +384,7 @@ function Detail({
     ["Oglas", [o.utm_source, o.utm_medium, o.utm_campaign, o.utm_content].filter(Boolean).join(" / ") || null],
     ["Stranica", o.landing_page],
     ["Naručeno", now ? fmt(o.created_at) : null],
+    ["Pregled poslan", now ? fmt(o.preview_sent_at) : null],
     ["Plaćeno", now ? fmt(o.paid_at) : null],
     ["U izradi od", now ? fmt(o.started_at) : null],
     ["Isporučeno", now ? fmt(o.delivered_at) : null],
@@ -399,6 +428,8 @@ function Detail({
               })}
             </div>
           </div>
+
+          {o.status === "ceka_uplatu" && <PreviewSender order={o} onUpdated={onUpdated} onError={onError} />}
 
           <div>
             <p className="mb-2 text-sm font-semibold">Priča</p>
@@ -445,6 +476,104 @@ function Detail({
           </div>
         </div>
       </aside>
+    </div>
+  );
+}
+
+/* ───────────────────────── preview sender ───────────────────────── */
+
+/** "Pošalji pregled": upload the ~60 s preview (or paste a link); the customer gets the /pregled page by e-mail. */
+function PreviewSender({
+  order: o,
+  onUpdated,
+  onError,
+}: {
+  order: OrderRow;
+  onUpdated: (row: OrderRow, text: string) => void;
+  onError: (text: string) => void;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [url, setUrl] = useState("");
+  const [sending, setSending] = useState(false);
+  const [pageUrl, setPageUrl] = useState("");
+
+  const send = async () => {
+    if (!file && !url.trim()) return onError("Dodaj datoteku ili zalijepi link.");
+    if (o.preview_sent_at && !window.confirm(`Pregled je već poslan. Poslati novi na ${o.customer_email}?`)) return;
+    setSending(true);
+    try {
+      const body = new FormData();
+      if (file) body.set("file", file);
+      else body.set("url", url.trim());
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(o.id)}/preview`, { method: "POST", body });
+      const data = (await res.json()) as { order?: OrderRow; emailed?: boolean; stored?: boolean; pageUrl?: string; error?: string };
+      if (!res.ok || !data.order) throw new Error(data.error ?? "Slanje nije uspjelo.");
+      setPageUrl(data.pageUrl ?? "");
+      setFile(null);
+      setUrl("");
+      onUpdated(
+        data.order,
+        `${data.emailed ? `Pregled poslan na ${o.customer_email}.` : "Mail NIJE poslan (nema RESEND_API_KEY)."}${
+          data.stored ? "" : " Link nije spremljen u bazu: pokreni supabase/008_preview.sql."
+        }`,
+      );
+    } catch (e) {
+      onError(e instanceof Error ? e.message : "Slanje nije uspjelo.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className={`rounded-2xl border-2 p-4 ${o.preview_sent_at ? "border-line" : "border-amber bg-amber-soft/40"}`}>
+      <p className="flex items-center gap-2 text-sm font-semibold">
+        <Headphones className="size-4" /> {o.preview_sent_at ? "Pregled je poslan" : o.flow === "preview" ? "Kupac čeka pregled" : "Pošalji pregled"}
+      </p>
+      <p className="mt-1 text-xs text-ink-soft">
+        Kupac dobiva mail sa stranicom za slušanje i gumbom za plaćanje ({formatPrice(o.total_eur)}), plus dva podsjetnika.
+      </p>
+      <label className="mt-3 block">
+        <span className="text-xs font-semibold">Datoteka (MP3, M4A ili MP4, do 4 MB)</span>
+        <input
+          type="file"
+          accept="audio/*,video/mp4,video/webm,video/quicktime"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          className="mt-1 block w-full text-sm file:mr-3 file:min-h-10 file:rounded-full file:border-0 file:bg-ink file:px-4 file:text-sm file:font-semibold file:text-white"
+        />
+      </label>
+      {!file && (
+        <label className="mt-3 block">
+          <span className="text-xs font-semibold">ili link (https)</span>
+          <input
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="https://…"
+            className="mt-1 min-h-11 w-full rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-coral focus:ring-4 focus:ring-coral/15"
+          />
+        </label>
+      )}
+      <button
+        type="button"
+        onClick={() => void send()}
+        disabled={sending}
+        className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-ink text-sm font-semibold text-white disabled:opacity-60"
+      >
+        {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+        {o.preview_sent_at ? "Pošalji novi pregled" : "Pošalji pregled kupcu"}
+      </button>
+      {(pageUrl || o.preview_url) && (
+        <p className="mt-2 truncate text-xs text-ink-soft">
+          {pageUrl ? (
+            <a href={pageUrl} target="_blank" rel="noopener noreferrer" className="underline">
+              Otvori stranicu kupca
+            </a>
+          ) : (
+            <a href={o.preview_url!} target="_blank" rel="noopener noreferrer" className="underline">
+              Poslušaj poslani pregled
+            </a>
+          )}
+        </p>
+      )}
     </div>
   );
 }

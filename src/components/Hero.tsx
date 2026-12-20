@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { ArrowRight, LayoutGrid } from "lucide-react";
+import { ArrowRight, Check, LayoutGrid } from "lucide-react";
+import { siteConfig } from "@/config/site";
 import { HeroVisual } from "./HeroVisual";
 import { FromPrice } from "./Price";
 import { SaleCard } from "./SaleCard";
@@ -25,7 +26,8 @@ export function Hero({
   ),
   subtitle = (
     <>
-      Napisanu samo za njih, s njihovim imenom i vašim internim forama. Uz animirani video za WhatsApp i Viber. Već od{" "}
+      Napisanu samo za njih, s njihovim imenom i vašim internim forama, uz animirani video za WhatsApp. Prvo je{" "}
+      <b className="text-ink">poslušaj besplatno</b>, platiš tek ako ti se svidi. Već od{" "}
       <b className="text-ink">
         <FromPrice />
       </b>
@@ -60,7 +62,7 @@ export function Hero({
               href="#narudzba"
               className="group inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-coral px-7 text-base font-semibold text-white shadow-[0_8px_24px_-8px_var(--color-coral)] hover:bg-coral-dark"
             >
-              Složi svoju pjesmu
+              {siteConfig.preview.enabled ? "Složi pjesmu, poslušaj besplatno" : "Složi svoju pjesmu"}
               <ArrowRight className="size-5 transition-transform group-hover:translate-x-0.5" />
             </a>
             <a
@@ -70,6 +72,18 @@ export function Hero({
               <LayoutGrid className="size-4" /> Pogledaj ponudu
             </a>
           </div>
+
+          <ul className="mt-5 flex animate-rise flex-wrap gap-x-4 gap-y-1.5 text-sm text-ink-soft [animation-delay:350ms]">
+            {[
+              ...(siteConfig.preview.enabled ? [`Pregled od ${siteConfig.preview.seconds} s besplatno`] : []),
+              siteConfig.guarantee.short,
+              `Pjesma + video ${siteConfig.delivery.express}`,
+            ].map((t) => (
+              <li key={t} className="inline-flex items-center gap-1.5">
+                <Check className="size-4 text-emerald-600" aria-hidden="true" /> {t}
+              </li>
+            ))}
+          </ul>
         </div>
 
         <HeroVisual poster={poster} posterAlt={posterAlt} bubbles={bubbles} video={video} />

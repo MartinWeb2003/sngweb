@@ -7,11 +7,12 @@ import { Hero } from "./Hero";
 import { Pricing } from "./Pricing";
 import { ProductShowcase } from "./ProductShowcase";
 import { HowItWorks } from "./HowItWorks";
-import { OrderConfigurator } from "./OrderConfigurator";
+import { OrderWizard } from "./OrderWizard";
 import { OrderGuide } from "./OrderGuide";
 import { siteConfig } from "@/config/site";
 import { CtaSection } from "./CtaSection";
 import { Faq } from "./Faq";
+import { Guarantee } from "./Guarantee";
 import { Footer } from "./Footer";
 
 export function landingMetadata(slug: string): Metadata {
@@ -59,7 +60,7 @@ export function LandingPage({ slug }: { slug: string }) {
         <Pricing />
         <Testimonials />
         {siteConfig.orderMode === "form" ? (
-          <OrderConfigurator
+          <OrderWizard
             checkout={paymentProvider()}
             defaultOccasion={l.defaultOccasion}
             defaultPackage={l.product === "pozivnica" ? "pozivnica" : undefined}
@@ -68,6 +69,7 @@ export function LandingPage({ slug }: { slug: string }) {
         ) : (
           <OrderGuide defaultOccasion={l.defaultOccasion} defaultVideo={l.defaultVideo} />
         )}
+        <Guarantee />
         <Faq />
         <CtaSection />
       </main>

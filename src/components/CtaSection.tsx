@@ -105,8 +105,9 @@ export function CtaSection() {
           className={`mx-auto mt-8 max-w-xl text-lg leading-relaxed text-white/70 sm:text-xl ${on("animate-rise")}`}
           style={{ animationDelay: "1250ms" }}
         >
-          Upiši ime i par riječi o njima, ostalo je na nama. Od <FromPrice />, a paket Pjesma + video gotov je
-          {" "}{siteConfig.delivery.express}.
+          Odgovori na par pitanja, ostalo je na nama.{" "}
+          {siteConfig.preview.enabled ? `Prvih ${siteConfig.preview.seconds} sekundi čuješ besplatno, a platiš tek ako ti se svidi. ` : ""}
+          Od <FromPrice />.
         </p>
 
         <div className={`mt-10 flex justify-center ${on("animate-rise")}`} style={{ animationDelay: "1500ms" }}>

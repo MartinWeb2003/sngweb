@@ -1,0 +1,160 @@
+import "server-only";
+import { siteConfig } from "@/config/site";
+import { getOrder, keepFile, patchOrder, type GenState, type OrderRow } from "./db";
+import { genFailedOwnerEmail, songOwnerEmail, songReadyEmail } from "./email";
+import { cancelMails, ownerAddress, sendMail } from "./mail";
+import { sendPreviewMails } from "./preview-mail";
+import { signPay } from "./sign";
+import { genEnabled, newSeed, submitFull, submitPreview, taskResult, writeLyrics } from "./songgen";
+
+/**
+ * The automatic song as a small state machine on orders.gen:
+ *   tekst  → Claude is writing the lyrics
+ *   glazba → the preview is being generated at Runware
+ *   gotovo → preview stored, e-mailed, /pregled plays it
+ *   rucno  → something failed; the owner makes the preview by hand (the old flow)
+ * After payment gen.full tracks the continuation into the full song.
+ *
+ * advance() moves an order forward by asking Runware. It is called by the /pregled page while it polls, by Runware's
+ * webhook and by the thank-you page, so nothing depends on one of them arriving. Conditional updates make sure
+ * each e-mail goes out once.
+ */
+
+const now = () => new Date().toISOString();
+const ageS = (iso?: string) => (iso ? (Date.now() - new Date(iso).getTime()) / 1000 : Infinity);
+
+/** Lyrics should take under a minute; music ~15 to 60 s plus queue. Past these, give up and hand over. */
+const LYRICS_TIMEOUT_S = 150;
+const MUSIC_TIMEOUT_S = 6 * 60;
+
+const webhookUrl = (id: string) => `${siteConfig.siteUrl}/api/pjesma/runware?id=${encodeURIComponent(id)}&t=${signPay(id)}`;
+
+async function saveGen(row: OrderRow, gen: GenState, extra: Record<string, unknown> = {}, where = "") {
+  return patchOrder(row.id, { gen, ...extra }, where);
+}
+
+/** Hands the preview over to the owner (manual flow) and tells them why. */
+async function toManual(row: OrderRow, reason: string) {
+  console.error(`[gen] ${row.id} preview → manual: ${reason}`);
+  const gen: GenState = { ...(row.gen ?? { at: now() }), stage: "rucno", at: now(), error: reason.slice(0, 300) };
+  // Only the request that flips the stage sends the e-mail.
+  const updated = await saveGen(row, gen, {}, "gen->>stage=neq.rucno");
+  if (updated) await sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...genFailedOwnerEmail(updated, "pregled", reason) });
+}
+
+/** Right after a preview order is saved: write the lyrics, then start the preview at Runware. */
+export async function startPreview(orderId: string) {
+  let row = await getOrder(orderId);
+  if (!row) return;
+  const seed = newSeed();
+  row = (await saveGen(row, { stage: "tekst", at: now(), seed })) ?? row;
+  try {
+    const lyrics = await writeLyrics(row);
+    const gen: GenState = { ...lyrics, seed, stage: "glazba", at: now() };
+    const uuid = await submitPreview(gen, webhookUrl(row.id));
+    await saveGen(row, { ...gen, preview: { uuid, at: now(), status: "running" } });
+  } catch (e) {
+    await toManual(row, e instanceof Error ? e.message : String(e));
+  }
+}
+
+/** What the waiting page shows. */
+export type PreviewState =
+  | { stage: "tekst" | "glazba"; seconds: number }
+  | { stage: "gotovo"; url: string }
+  | { stage: "rucno" }
+  | { stage: "none" };
+
+/** Moves the preview forward (stores it and e-mails it when Runware is done) and reports where it stands. */
+export async function advancePreview(row: OrderRow): Promise<PreviewState> {
+  if (row.preview_url) return { stage: "gotovo", url: row.preview_url };
+  const gen = row.gen;
+  if (!gen) return { stage: "none" };
+  if (gen.stage === "rucno") return { stage: "rucno" };
+
+  if (gen.stage === "tekst") {
+    if (ageS(gen.at) > LYRICS_TIMEOUT_S) {
+      await toManual(row, "pisanje teksta je predugo trajalo");
+      return { stage: "rucno" };
+    }
+    return { stage: "tekst", seconds: Math.round(ageS(gen.at)) };
+  }
+
+  const task = gen.preview;
+  if (!task) return { stage: "glazba", seconds: 0 };
+  const r = await taskResult(task.uuid);
+  if (r.state === "running") {
+    if (ageS(task.at) > MUSIC_TIMEOUT_S) {
+      await toManual(row, "glazba nije stigla na vrijeme");
+      return { stage: "rucno" };
+    }
+    return { stage: "glazba", seconds: Math.round(ageS(task.at)) };
+  }
+  if (r.state === "failed") {
+    await toManual(row, `Runware: ${r.error}`);
+    return { stage: "rucno" };
+  }
+
+  // Done: keep the file ourselves (Runware links expire), then e-mail it, once.
+  const url = (await keepFile(r.url, "pregledi", `${row.id}-${crypto.randomUUID().slice(0, 12)}.mp3`)) ?? r.url;
+  const done: GenState = { ...gen, stage: "gotovo", preview: { ...task, status: "done" } };
+  const won = await saveGen(row, done, { preview_url: url, preview_sent_at: now() }, "preview_url=is.null");
+  if (!won) {
+    const fresh = await getOrder(row.id);
+    return fresh?.preview_url ? { stage: "gotovo", url: fresh.preview_url } : { stage: "glazba", seconds: 0 };
+  }
+  const { ids } = await sendPreviewMails(won, url);
+  if (ids.length && !(await patchOrder(won.id, { reminder_ids: ids }))) await cancelMails(ids);
+  return { stage: "gotovo", url };
+}
+
+/** Whether a paid order gets its full song automatically (auto preview done and stored). */
+export const autoFullPossible = (row: OrderRow) =>
+  genEnabled() && row.flow === "preview" && row.gen?.stage === "gotovo" && !!row.preview_url && !!row.gen.rest_lyrics;
+
+/** After payment: extend the preview into the full song. Returns false when it couldn't start (owner is told). */
+export async function startFull(row: OrderRow): Promise<boolean> {
+  const gen = row.gen!;
+  try {
+    const uuid = await submitFull(row, gen, webhookUrl(row.id));
+    await saveGen(row, { ...gen, full: { uuid, at: now(), status: "running" } });
+    return true;
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e);
+    console.error(`[gen] ${row.id} full song failed to start: ${reason}`);
+    await saveGen(row, { ...gen, full: { uuid: "", at: now(), status: "failed", error: reason } });
+    await sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...genFailedOwnerEmail(row, "pjesma", reason) });
+    return false;
+  }
+}
+
+export type SongState = { stage: "none" | "running" | "failed" } | { stage: "gotovo"; url: string };
+
+/** Moves the full song forward: when Runware is done, store it and e-mail it to the buyer (once). */
+export async function advanceFull(row: OrderRow): Promise<SongState> {
+  if (row.song_url) return { stage: "gotovo", url: row.song_url };
+  const gen = row.gen;
+  const task = gen?.full;
+  if (!gen || !task) return { stage: "none" };
+  if (task.status === "failed") return { stage: "failed" };
+
+  const fail = async (reason: string) => {
+    const updated = await saveGen(row, { ...gen, full: { ...task, status: "failed", error: reason } }, {}, "song_url=is.null");
+    if (updated) await sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...genFailedOwnerEmail(updated, "pjesma", reason) });
+    return { stage: "failed" } as const;
+  };
+
+  const r = await taskResult(task.uuid);
+  if (r.state === "running") return ageS(task.at) > MUSIC_TIMEOUT_S ? fail("pjesma nije stigla na vrijeme") : { stage: "running" };
+  if (r.state === "failed") return fail(`Runware: ${r.error}`);
+
+  const url = await keepFile(r.url, "pjesme", `${row.id}-${crypto.randomUUID()}.mp3`);
+  if (!url) return fail("spremanje pjesme nije uspjelo (pokreni supabase/008_preview.sql)");
+  const won = await saveGen(row, { ...gen, full: { ...task, status: "done" } }, { song_url: url, song_sent_at: now() }, "song_url=is.null");
+  if (!won) return { stage: "gotovo", url: (await getOrder(row.id))?.song_url ?? url };
+  await Promise.all([
+    sendMail({ to: won.customer_email, replyTo: ownerAddress(), ...songReadyEmail(won, url, gen.title) }),
+    sendMail({ to: ownerAddress(), replyTo: won.customer_email, ...songOwnerEmail(won, url) }),
+  ]);
+  return { stage: "gotovo", url };
+}

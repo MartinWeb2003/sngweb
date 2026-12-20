@@ -52,6 +52,10 @@ export type OrderResponse =
       /** Lasting pay link for later (the "čeka uplatu" bar). */
       payLink?: string;
       provider?: "stripe" | "paypal" | "revolut";
+      /** Preview order: nothing to pay now, the preview comes by e-mail. */
+      preview?: boolean;
+      /** Automatic preview: the /pregled page that shows progress and then plays it. */
+      previewPage?: string;
     }
   | { ok: false; error: string; fields?: Partial<Record<keyof OrderPayload, string>> };
 
@@ -63,4 +67,6 @@ export interface PreselectDetail {
   express?: boolean;
   occasion?: string;
   musicStyle?: string;
+  /** Order wizard: pre-picked "Za koga" chip (config/questions.ts RECIPIENTS). */
+  who?: string;
 }

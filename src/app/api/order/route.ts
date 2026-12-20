@@ -1,15 +1,20 @@
 import { after } from "next/server";
 import { revolutPayUrl, siteConfig } from "@/config/site";
-import { customerEmail, ownerEmail, reminderEmail } from "@/lib/email";
+import { customerEmail, ownerEmail, previewOwnerEmail, previewReceivedEmail, reminderEmail } from "@/lib/email";
 import { dbEnabled, insertOrder, saveReminderIds, type OrderTracking } from "@/lib/db";
 import { canCancelMails, cancelMails, scheduleMail, sendMail, ownerAddress } from "@/lib/mail";
-import { confirmEnabled, confirmUrl, payLinkUrl } from "@/lib/sign";
+import { confirmEnabled, confirmUrl, payLinkUrl, previewPageUrl } from "@/lib/sign";
+import { genEnabled, PER_EMAIL_DAILY, previewsToday, underDailyCap } from "@/lib/songgen";
+import { startPreview } from "@/lib/autosong";
 import { openCheckout, paymentProvider } from "@/lib/checkout";
 import { requestContext, sendCapiEvent } from "@/lib/meta-capi";
 import { recordEvent, requestFacts } from "@/lib/analytics-server";
 import { orderEventId, priceLines, totalOf, validateOrder } from "@/lib/order";
 import { DEFAULT_PACKAGE, packageById } from "@/config/packages";
 import type { OrderPayload, OrderResponse } from "@/types/order";
+
+/** Writing the lyrics runs after the response (after()), and takes up to a minute. */
+export const maxDuration = 120;
 
 const str = (v: unknown, max = 3000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -120,6 +125,18 @@ export async function POST(req: Request) {
     landing: tracking.landing_page ?? undefined,
   };
 
+  // "Poslušaj prije plaćanja": save the order, send no checkout; we send a preview and the customer pays from it.
+  const flow = siteConfig.preview.enabled && raw.flow === "preview" ? "preview" : "pay";
+
+  // Automatic preview (Claude + Runware) unless switched off, over today's cap, or this address asked too often.
+  let auto = flow === "preview" && genEnabled();
+  if (auto) {
+    if ((await previewsToday(order.customerEmail)) >= PER_EMAIL_DAILY) {
+      return json({ ok: false, error: `Na ovu adresu danas smo već poslali ${PER_EMAIL_DAILY} pregleda. Odgovori na mail s pregledom ako bi nešto promijenio/la, ili nam piši na ${siteConfig.ownerEmail}.` }, 429);
+    }
+    if (!(await underDailyCap())) auto = false;
+  }
+
   const lines = priceLines(order); // server-side price, never trust the client total
   const total = totalOf(lines);
 
@@ -128,7 +145,7 @@ export async function POST(req: Request) {
   let stored = false;
   if (dbEnabled()) {
     for (let attempt = 0; attempt < 5; attempt++) {
-      const r = await insertOrder(orderId, order, total, tracking);
+      const r = await insertOrder(orderId, order, total, tracking, flow);
       if (r === "duplicate") {
         orderId = newOrderId();
         continue;
@@ -159,6 +176,8 @@ export async function POST(req: Request) {
     const common = { sourceUrl: tracking.source_url ?? siteConfig.siteUrl, ctx, email: order.customerEmail, phone: order.customerPhone, customData };
     after(() =>
       Promise.all([
+        // Also for preview orders: the Meta campaign optimises for InitiateCheckout, and sending the order is the
+        // step that starts a purchase now (Purchase still fires only on payment).
         sendCapiEvent({ name: "InitiateCheckout", eventId: orderEventId("ic", orderId), ...common }),
         sendCapiEvent({ name: "Lead", eventId: orderEventId("lead", orderId), ...common }),
       ]),
@@ -168,7 +187,23 @@ export async function POST(req: Request) {
   const provider = paymentProvider();
   if (stored && total > 0) {
     const facts = requestFacts(req);
-    after(() => recordEvent({ name: "order", path: "/", props: { iznos: total, video: order.video, express: order.express }, ...facts }));
+    after(() => recordEvent({ name: "order", path: "/", props: { iznos: total, video: order.video, express: order.express, tok: flow }, ...facts }));
+  }
+
+  if (flow === "preview") {
+    const tryAgain = `Pokušaj ponovno za minutu ili nam piši na ${siteConfig.ownerEmail}.`;
+    // The preview e-mail later needs the saved order (and its pay link), so don't accept one we couldn't save.
+    if (dbEnabled() && !stored) return json({ ok: false, error: `Narudžbu trenutno ne možemo zaprimiti. ${tryAgain}` }, 503);
+    if (auto && stored) {
+      // The page the buyer waits on: it shows progress, then plays the preview and the packages.
+      after(() => startPreview(orderId));
+      return json({ ok: true, orderId, total, lines, emailed: false, preview: true, previewPage: previewPageUrl(orderId), provider });
+    }
+    const input = { orderId, order, lines, total };
+    const ownerSent = await sendMail({ to: ownerAddress(), replyTo: order.customerEmail, ...previewOwnerEmail(input) });
+    if (!ownerSent && process.env.RESEND_API_KEY && !stored) return json({ ok: false, error: `Narudžbu nismo uspjeli poslati. ${tryAgain}` }, 502);
+    const emailed = await sendMail({ to: order.customerEmail, replyTo: ownerAddress(), ...previewReceivedEmail(input) });
+    return json({ ok: true, orderId, total, lines, emailed, preview: true, provider });
   }
 
   // PayPal / Stripe: nothing is confirmed here. The order waits unpaid in the database, nobody gets an
