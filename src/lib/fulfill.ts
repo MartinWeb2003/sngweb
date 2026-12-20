@@ -5,7 +5,7 @@ import { markPaid, getOrder } from "./db";
 import { paidEmail, paidOwnerEmail } from "./email";
 import { cancelMails, ownerAddress, sendMail } from "./mail";
 import { sendPurchaseEvent } from "./purchase";
-import { autoFullPossible, startFull } from "./autosong";
+import { autoFullPossible, followFull, startFull } from "./autosong";
 
 /** What the payment provider says was actually paid (read from Stripe/PayPal server-side, never from the browser). */
 export interface VerifiedPayment {
@@ -38,6 +38,8 @@ export async function fulfillPaid(orderId: string, paid: VerifiedPayment): Promi
   after(() => recordEvent({ name: "paid", props: { iznos: Number(row.total_eur), preko: paid.via, video: row.video, express: row.express } }));
   // Automatic preview orders: extend the preview into the full song now; it is e-mailed when ready (lib/autosong.ts).
   const songSoon = autoFullPossible(row) && (await startFull(row));
+  // Store and e-mail the song as soon as it is ready, without waiting for a page poll or Runware's webhook.
+  if (songSoon) after(() => followFull(row.id));
   await Promise.all([
     sendMail({ to: row.customer_email, replyTo: ownerAddress(), ...paidEmail(row, { songSoon }) }),
     sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...paidOwnerEmail(row, paid.via) }),

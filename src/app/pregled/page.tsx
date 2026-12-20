@@ -113,7 +113,8 @@ export default async function PreviewPage({ searchParams }: PageProps<"/pregled"
             </p>
             <OfferPicker
               offers={offers}
-              initial={packageOfRow(row)?.id ?? DEFAULT_PACKAGE}
+              // Automatic previews are saved as song-only until the buyer picks; preselect the most popular package.
+              initial={gen && packageOfRow(row)?.id !== "pozivnica" ? DEFAULT_PACKAGE : (packageOfRow(row)?.id ?? DEFAULT_PACKAGE)}
               payBase={payBase}
               note={auto ? "pjesma stiže par minuta nakon plaćanja" : `pjesma stiže ${delivery}`}
               pdf={gen?.preview_lyrics ? LYRICS_PDF : null}

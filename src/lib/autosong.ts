@@ -56,8 +56,27 @@ export async function startPreview(orderId: string) {
     await saveGen(row, { ...gen, preview: { uuid, at: now(), status: "running" } });
   } catch (e) {
     await toManual(row, e instanceof Error ? e.message : String(e));
+    return;
+  }
+  // Finish it here too, so the preview is stored and e-mailed even if the buyer closes the page
+  // and Runware's webhook never arrives (that is how PJ-4852 got stuck).
+  await follow(orderId, async (r) => (await advancePreview(r)).stage === "glazba");
+}
+
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+
+/** Keeps advancing an order every few seconds while `step` says it is still running, within the function's time. */
+async function follow(orderId: string, step: (row: OrderRow) => Promise<boolean>, budgetS = 240) {
+  const until = Date.now() + budgetS * 1000;
+  while (Date.now() < until) {
+    await sleep(4000);
+    const row = await getOrder(orderId);
+    if (!row || !(await step(row).catch(() => true))) return;
   }
 }
+
+/** Same for the full song after payment (called from fulfilPaid via after()). */
+export const followFull = (orderId: string) => follow(orderId, async (r) => (await advanceFull(r)).stage === "running");
 
 /** What the waiting page shows. */
 export type PreviewState =

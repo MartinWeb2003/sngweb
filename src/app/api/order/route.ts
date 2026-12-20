@@ -14,7 +14,7 @@ import { DEFAULT_PACKAGE, packageById } from "@/config/packages";
 import type { OrderPayload, OrderResponse } from "@/types/order";
 
 /** Writing the lyrics runs after the response (after()), and takes up to a minute. */
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const str = (v: unknown, max = 3000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -135,6 +135,13 @@ export async function POST(req: Request) {
       return json({ ok: false, error: `Na ovu adresu danas smo već poslali ${PER_EMAIL_DAILY} pregleda. Odgovori na mail s pregledom ako bi nešto promijenio/la, ili nam piši na ${siteConfig.ownerEmail}.` }, 429);
     }
     if (!(await underDailyCap())) auto = false;
+  }
+
+  // Automatic previews never start as a video order: the buyer picks the package (video or not) on /pregled
+  // after hearing the preview. Until then it is saved as the song-only package, so nothing waits on the owner.
+  if (auto && order.package !== "pozivnica") {
+    const song = packageById("pjesma")!;
+    Object.assign(order, { package: song.id, video: song.video, express: song.express });
   }
 
   const lines = priceLines(order); // server-side price, never trust the client total

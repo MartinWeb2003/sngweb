@@ -11,6 +11,8 @@ interface Event {
   resource?: { id?: string; custom_id?: string; status?: string; amount?: { currency_code?: string; value?: string } };
 }
 
+export const maxDuration = 300;
+
 export async function POST(req: Request) {
   if (!paypalEnabled() || !process.env.PAYPAL_WEBHOOK_ID) return new Response("PayPal nije postavljen.", { status: 503 });
   let event: Event;

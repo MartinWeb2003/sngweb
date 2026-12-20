@@ -7,6 +7,9 @@ import { stripe, stripeEnabled } from "@/lib/stripe";
  * https://<domain>/api/stripe/webhook with the events checkout.session.completed and
  * checkout.session.async_payment_succeeded, then put its signing secret in STRIPE_WEBHOOK_SECRET.
  */
+// The paid song is generated and e-mailed in after() (lib/fulfill), which needs a few minutes.
+export const maxDuration = 300;
+
 export async function POST(req: Request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!stripeEnabled() || !secret) return new Response("Stripe nije postavljen.", { status: 503 });
