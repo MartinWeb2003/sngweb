@@ -51,8 +51,8 @@ export default async function ThanksPage({ searchParams }: PageProps<"/hvala">) 
             <CheckCircle2 className="size-14 text-emerald-600" />
             <h1 className="mt-5 font-display text-4xl font-extrabold tracking-tight">Hvala, narudžba je potvrđena!</h1>
             <p className="mt-4 text-lg leading-relaxed text-ink-soft">
-              Narudžba {id && <b className="text-ink">{id}</b>} kreće u izradu. Gotova pjesma stiže na tvoj e-mail za{" "}
-              {siteConfig.delivery.standard}, a uz hitnu izradu {siteConfig.delivery.express}.
+              Narudžba {id && <b className="text-ink">{id}</b>} kreće u izradu. Gotova pjesma stiže na tvoj e-mail u roku
+              koji piše uz tvoj paket (Pjesma + video već {siteConfig.delivery.express}).
             </p>
             <p className="mt-3 text-ink-soft">Potvrdu smo ti poslali i na e-mail. Želiš nešto dodati u priču? Samo odgovori na taj mail.</p>
           </>

@@ -1,5 +1,6 @@
 "use client";
 
+import { cleanStory, packageLabel } from "@/config/packages";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -79,7 +80,7 @@ export function Board({ initial }: { initial: OrderRow[] }) {
     const q = query.trim().toLowerCase();
     if (!q) return orders;
     return orders.filter((o) =>
-      [o.id, o.recipient_name, o.customer_name ?? "", o.customer_email, o.occasion ?? "", o.story]
+      [o.id, o.recipient_name, o.customer_name ?? "", o.customer_email, o.occasion ?? "", cleanStory(o.story)]
         .join(" ")
         .toLowerCase()
         .includes(q),
@@ -283,14 +284,12 @@ function Card({ order: o, now, onOpen }: { order: OrderRow; now: number | null; 
           <span suppressHydrationWarning>{ago(o.created_at, now)}</span>
         </div>
         <p className="mt-1.5 truncate font-display text-base font-bold">{o.recipient_name}</p>
-        <p className="truncate text-sm text-ink-soft">{o.occasion || o.story}</p>
+        <p className="truncate text-sm text-ink-soft">{o.occasion || cleanStory(o.story)}</p>
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <span className="rounded-full bg-cream-2 px-2 py-0.5 text-xs font-bold tabular-nums">{formatPrice(o.total_eur)}</span>
-          {o.video && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-cream-2 px-2 py-0.5 text-xs font-semibold">
-              <Video className="size-3" /> Video
-            </span>
-          )}
+          <span className="inline-flex items-center gap-1 rounded-full bg-cream-2 px-2 py-0.5 text-xs font-semibold">
+            {o.video && <Video className="size-3" />} {packageLabel(o)}
+          </span>
           {o.express && (
             <span className="inline-flex items-center gap-1 rounded-full bg-coral px-2 py-0.5 text-xs font-bold text-white">
               <Zap className="size-3" /> Hitno
@@ -348,7 +347,7 @@ function Detail({
 
   const rows: [string, string | null | undefined][] = [
     ["Iznos", formatPrice(o.total_eur)],
-    ["Paket", `${o.video ? "Pjesma + video" : "Pjesma"}${o.express ? ", hitno (isti dan)" : ""}`],
+    ["Paket", `${packageLabel(o)}${o.express ? " (hitno, isti dan)" : ""}`],
     ["Prigoda", o.occasion],
     ["Stil", o.music_style],
     ["Datum proslave", o.event_date ? formatDateHr(o.event_date) : null],
@@ -403,7 +402,7 @@ function Detail({
 
           <div>
             <p className="mb-2 text-sm font-semibold">Priča</p>
-            <p className="whitespace-pre-wrap rounded-2xl bg-cream p-4 text-sm leading-relaxed">{o.story}</p>
+            <p className="whitespace-pre-wrap rounded-2xl bg-cream p-4 text-sm leading-relaxed">{cleanStory(o.story)}</p>
           </div>
 
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">

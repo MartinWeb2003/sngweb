@@ -1,9 +1,10 @@
 import { formatPrice, paymentNote, recipientLine, revolutPayUrl, siteConfig } from "@/config/site";
+import { cleanStory, DEFAULT_PACKAGE, packageLabel, packageOfRow } from "@/config/packages";
 import type { OrderLine, OrderPayload } from "@/types/order";
 import type { OrderRow } from "./db";
 import { confirmEnabled, payLinkUrl } from "./sign";
 import { checkoutMethods, onlineCheckout } from "./checkout";
-import { formatDateHr, orDefault, priceLines } from "./order";
+import { formatDateHr, orDefault } from "./order";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -69,8 +70,8 @@ export function adSource(a?: OrderPayload["attribution"]) {
 /** The order itself (package, story, customer, prices): the body of both owner e-mails. */
 function briefHtml(order: OrderPayload, lines: OrderLine[], total: number) {
   return `<table style="border-collapse:collapse;font-size:14px;margin-bottom:12px">
-${row("Paket", order.video ? "Pjesma + animirani video" : "Pjesma (MP3)")}
-${row("Hitna izrada", order.express ? "<b style='color:#d8442a'>DA, isporuka isti dan</b>" : "ne")}
+${row("Paket", `<b>${esc(packageLabel(order))}</b>`)}
+${row("Isporuka", order.express ? "<b style='color:#d8442a'>HITNO, isti dan</b>" : siteConfig.delivery.standard)}
 ${row("Prigoda", esc(orDefault(order.occasion)))}
 ${row("Za koga", `<b>${esc(order.recipientName)}</b>`)}
 ${row("Stil", esc(orDefault(order.musicStyle)))}
@@ -90,7 +91,7 @@ ${priceTable(lines, total)}
 
 function briefText(order: OrderPayload, total: number) {
   return [
-    `Paket: ${order.video ? "pjesma + video" : "pjesma"}${order.express ? " + HITNO" : ""}`,
+    `Paket: ${packageLabel(order)}${order.express ? " (HITNO, isti dan)" : ""}`,
     `Prigoda: ${orDefault(order.occasion)}`,
     `Za koga: ${order.recipientName}`,
     `Stil: ${orDefault(order.musicStyle)}`,
@@ -105,12 +106,13 @@ function briefText(order: OrderPayload, total: number) {
 /** A saved order as the payload the e-mails use. */
 function rowToOrder(r: OrderRow): OrderPayload {
   return {
+    package: packageOfRow(r)?.id ?? DEFAULT_PACKAGE,
     video: r.video,
     express: r.express,
     occasion: r.occasion ?? "",
     recipientName: r.recipient_name,
     musicStyle: r.music_style ?? "",
-    storyDetails: r.story,
+    storyDetails: cleanStory(r.story),
     eventDate: r.event_date ?? undefined,
     customerName: r.customer_name ?? "",
     customerEmail: r.customer_email,
@@ -159,7 +161,7 @@ ${esc(via)} je potvrdio plaćanje (${esc(paidAt(r))}). Narudžba je potvrđena, 
     order.express ? `<br><b style="color:#d8442a">HITNO: isporuka isti dan.</b>` : ""
   }
 </div>`;
-  const html = shell(`Nova plaćena narudžba ${esc(orderId)}`, `${banner}\n${briefHtml(order, priceLines(order), total)}`);
+  const html = shell(`Nova plaćena narudžba ${esc(orderId)}`, `${banner}\n${briefHtml(order, [{ label: packageLabel(r), price: Number(r.total_eur) }], total)}`);
   const text = [`PLAĆENO ${formatPrice(total)} preko ${preko}: narudžba ${orderId} je potvrđena, kreni s izradom.`, ...briefText(order, total)]
     .filter(Boolean)
     .join("\n");
@@ -251,7 +253,7 @@ export function paidEmail(r: OrderRow) {
     `Hvala${r.customer_name ? `, ${esc(r.customer_name)}` : ""}! Narudžba je potvrđena`,
     `<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Plaćanje od <b>${formatPrice(r.total_eur)}</b> je uspjelo i tvoja narudžba <b>${esc(orderId)}</b> je potvrđena. Krećemo s izradom pjesme za <b>${esc(r.recipient_name)}</b>.</p>
 <table style="border-collapse:collapse;font-size:14px;margin:0 0 14px">
-${row("Paket", r.video ? "Pjesma + animirani video" : "Pjesma (MP3)")}
+${row("Paket", esc(packageLabel(r)))}
 ${row("Prigoda", esc(orDefault(r.occasion ?? "")))}
 ${row("Stil", esc(orDefault(r.music_style ?? "")))}
 ${r.express ? row("Hitna izrada", "da") : ""}

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans, Syne } from "next/font/google";
-import { formatPrice, siteConfig, songPrice } from "@/config/site";
+import { formatPrice, siteConfig } from "@/config/site";
+import { availablePackages, fromPrice } from "@/config/packages";
 import { PendingOrderBar } from "@/components/PendingOrderBar";
 import { SaleBanner } from "@/components/SaleBanner";
 import { JsonLd } from "@/components/JsonLd";
@@ -20,7 +21,7 @@ const syne = Syne({ variable: "--font-syne", subsets: ["latin", "latin-ext"], we
 export const revalidate = 600;
 
 const title = "Personalizirana pjesma po narudžbi i animirana video čestitka | moja pjesma";
-const description = `Pjesma kao poklon, napisana samo za njih: imena, uspomene i interne fore u originalnoj pjesmi već od ${formatPrice(songPrice())}. Uz to animirana video čestitka ili pozivnica spremna za WhatsApp i Viber.`;
+const description = `Pjesma kao poklon, napisana samo za njih: imena, uspomene i interne fore u originalnoj pjesmi već od ${formatPrice(fromPrice())}. Uz to animirana video čestitka ili pozivnica spremna za WhatsApp i Viber.`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.siteUrl),
@@ -55,7 +56,6 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const p = siteConfig.pricing;
 const organizationLd = {
   "@context": "https://schema.org",
   "@graph": [
@@ -76,16 +76,7 @@ const organizationLd = {
       provider: { "@id": `${siteConfig.siteUrl}/#org` },
       areaServed: { "@type": "Country", name: "Hrvatska" },
       availableLanguage: "hr",
-      offers: [
-        { "@type": "Offer", name: "Personalizirana pjesma (MP3)", price: songPrice(), priceCurrency: "EUR" },
-        {
-          "@type": "Offer",
-          name: "Pjesma + animirani video (MP4)",
-          price: songPrice() + p.videoAddon,
-          priceCurrency: "EUR",
-        },
-        { "@type": "Offer", name: "Hitna izrada, isporuka isti dan", price: p.expressAddon, priceCurrency: "EUR" },
-      ],
+      offers: availablePackages().map((pk) => ({ "@type": "Offer", name: pk.name, price: pk.price, priceCurrency: "EUR" })),
     },
   ],
 };

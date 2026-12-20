@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { getLanding } from "@/config/landings";
 import { Navbar } from "./Navbar";
 import { Hero } from "./Hero";
+import { Pricing } from "./Pricing";
 import { ProductShowcase } from "./ProductShowcase";
 import { HowItWorks } from "./HowItWorks";
 import { OrderConfigurator } from "./OrderConfigurator";
@@ -55,9 +56,15 @@ export function LandingPage({ slug }: { slug: string }) {
 
         <ProductShowcase highlight={l.product} />
         <HowItWorks />
+        <Pricing />
         <Testimonials />
         {siteConfig.orderMode === "form" ? (
-          <OrderConfigurator checkout={paymentProvider()} defaultOccasion={l.defaultOccasion} defaultVideo={l.defaultVideo} />
+          <OrderConfigurator
+            checkout={paymentProvider()}
+            defaultOccasion={l.defaultOccasion}
+            defaultPackage={l.product === "pozivnica" ? "pozivnica" : undefined}
+            defaultVideo={l.defaultVideo}
+          />
         ) : (
           <OrderGuide defaultOccasion={l.defaultOccasion} defaultVideo={l.defaultVideo} />
         )}

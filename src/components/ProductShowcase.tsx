@@ -16,8 +16,7 @@ import {
   PartyPopper,
   type LucideIcon,
 } from "lucide-react";
-import { siteConfig } from "@/config/site";
-import { SongPrice } from "./Price";
+import { FromPrice } from "./Price";
 import { products, type Product, type ProductIcon, type ProductId } from "@/config/products";
 import { preselect } from "@/lib/preselect";
 
@@ -57,7 +56,7 @@ export function ProductShowcase({
             <p className="mt-4 text-lg leading-relaxed text-white/70">{intro}</p>
           </div>
           <p className="shrink-0 text-white/60">
-            Sve od <span className="font-display text-2xl font-extrabold text-white"><SongPrice wasClassName="text-lg text-white/50" /></span>
+            Sve od <span className="font-display text-2xl font-extrabold text-white"><FromPrice /></span>
           </p>
         </div>
 
@@ -101,8 +100,8 @@ export function ProductShowcase({
           <Feature icon={Film} title="Video u MP4" text="Animirani video 9:16, za WhatsApp, Viber i mreže." />
           <Feature
             icon={Clock}
-            title={`Gotovo za ${siteConfig.delivery.standard}`}
-            text={`Uz hitnu izradu ${siteConfig.delivery.express}, na tvoj e-mail.`}
+            title="Gotovo isti dan"
+            text="Uz paket Pjesma + video, na tvoj e-mail. Mini pjesmica za 1 do 2 dana."
           />
         </ul>
       </div>

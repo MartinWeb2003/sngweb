@@ -1,4 +1,8 @@
+import type { PackageId } from "@/config/packages";
+
 export interface OrderPayload {
+  package: PackageId;
+  /** Derived from the package on the server (fulfilment flags for admin and e-mails). */
   video: boolean;
   express: boolean;
   occasion: string;
@@ -53,6 +57,8 @@ export type OrderResponse =
 
 /** Payload of the "mp:preselect" window event (pricing cards and samples → order form). */
 export interface PreselectDetail {
+  package?: PackageId;
+  /** Legacy: true picks the "Pjesma + video" package. */
   video?: boolean;
   express?: boolean;
   occasion?: string;

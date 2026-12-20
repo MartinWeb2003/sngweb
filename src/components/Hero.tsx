@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ArrowRight, LayoutGrid } from "lucide-react";
 import { HeroVisual } from "./HeroVisual";
-import { SongPrice } from "./Price";
+import { FromPrice } from "./Price";
 import { SaleCard } from "./SaleCard";
 
 interface HeroProps {
@@ -27,7 +27,7 @@ export function Hero({
     <>
       Napisanu samo za njih, s njihovim imenom i vašim internim forama. Uz animirani video za WhatsApp i Viber. Već od{" "}
       <b className="text-ink">
-        <SongPrice />
+        <FromPrice />
       </b>
       .
     </>

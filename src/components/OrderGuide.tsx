@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Check, Copy, Landmark, Mail, Video, Zap } from "lucide-react";
+import { Check, Copy, Landmark, Mail } from "lucide-react";
 import { formatPrice, paymentNote, recipientLine, revolutPayUrl, siteConfig } from "@/config/site";
 import { prigodaPresets, PRIGODA_PARAM } from "@/config/products";
 import { trackEvent } from "@/lib/meta-pixel";
 import { priceLines, totalOf } from "@/lib/order";
-import { SongPrice } from "./Price";
+import { PackagePicker } from "./PackagePicker";
+import { DEFAULT_PACKAGE, packageById, type PackageId } from "@/config/packages";
 import { PRESELECT_EVENT } from "@/lib/preselect";
 import { Hub3Code } from "./Hub3Code";
 import type { PreselectDetail } from "@/types/order";
@@ -45,34 +46,13 @@ function CopyBtn({ k, text, copied, copy }: { k: string; text: string; copied: s
   );
 }
 
-function Toggle({ on, set, icon: Icon, label, price }: { on: boolean; set: (v: boolean) => void; icon: typeof Video; label: string; price: number }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      onClick={() => set(!on)}
-      className={`flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-colors ${on ? "border-coral bg-coral/5" : "border-line hover:border-ink/20"}`}
-    >
-      <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${on ? "bg-coral text-white" : "bg-cream-2 text-ink-soft"}`}>
-        <Icon className="size-5" />
-      </span>
-      <span className="flex-1 font-semibold">{label}</span>
-      <span className="font-semibold text-ink-soft">+{formatPrice(price)}</span>
-      <span className={`flex size-6 items-center justify-center rounded-full border-2 ${on ? "border-coral bg-coral text-white" : "border-line"}`}>
-        {on && <Check className="size-4" />}
-      </span>
-    </button>
-  );
-}
-
 export function OrderGuide({ defaultOccasion, defaultVideo, heading = "Kako naručiti" }: {
   defaultOccasion?: string;
   defaultVideo?: boolean;
   heading?: string;
 }) {
-  const [video, setVideo] = useState(!!defaultVideo);
-  const [express, setExpress] = useState(false);
+  void defaultVideo; // every package includes a video
+  const [pack, setPack] = useState<PackageId>(DEFAULT_PACKAGE);
   const [occasion, setOccasion] = useState(defaultOccasion ?? "");
   // Stable per browser tab (sessionStorage); the server renders a placeholder.
   const code = useSyncExternalStore(noop, orderCode, () => `${siteConfig.orderPrefix}-····`);
@@ -82,8 +62,7 @@ export function OrderGuide({ defaultOccasion, defaultVideo, heading = "Kako naru
   useEffect(() => {
     const onPreselect = (e: Event) => {
       const d = (e as CustomEvent<PreselectDetail>).detail;
-      if (d.video !== undefined) setVideo(d.video);
-      if (d.express !== undefined) setExpress(d.express);
+      if (d.package) setPack(d.package);
       if (d.occasion) setOccasion(d.occasion);
     };
     window.addEventListener(PRESELECT_EVENT, onPreselect);
@@ -100,11 +79,10 @@ export function OrderGuide({ defaultOccasion, defaultVideo, heading = "Kako naru
     return () => window.clearTimeout(t);
   }, []);
 
-  const p = siteConfig.pricing;
   const pay = siteConfig.paymentDetails;
-  const lines = priceLines({ video, express });
+  const lines = priceLines({ package: pack });
   const total = totalOf(lines);
-  const pkg = ["pjesma", video && "video", express && "hitna izrada"].filter(Boolean).join(" + ");
+  const pkg = packageById(pack)?.name ?? "";
   const email = siteConfig.ownerEmail;
 
   const template = [
@@ -172,16 +150,8 @@ export function OrderGuide({ defaultOccasion, defaultVideo, heading = "Kako naru
               Tvoj kod: <span className="font-mono">{code}</span>
             </span>
           </div>
-          <div className="mt-4 space-y-3">
-            <div className="flex items-center gap-3 rounded-2xl border-2 border-coral bg-coral/5 px-4 py-3">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-coral text-white">
-                <Check className="size-5" />
-              </span>
-              <span className="flex-1 font-semibold">Personalizirana pjesma (MP3)</span>
-              <span className="font-semibold"><SongPrice /></span>
-            </div>
-            <Toggle on={video} set={setVideo} icon={Video} label="Animirani video (MP4)" price={p.videoAddon} />
-            <Toggle on={express} set={setExpress} icon={Zap} label={`Hitna izrada, gotovo ${siteConfig.delivery.express}`} price={p.expressAddon} />
+          <div className="mt-4">
+            <PackagePicker value={pack} onChange={setPack} />
           </div>
           <div className="mt-5 flex items-baseline justify-between border-t border-line pt-4">
             <span className="text-lg text-ink-soft">Za uplatu</span>

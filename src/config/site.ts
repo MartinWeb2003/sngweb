@@ -36,27 +36,21 @@ export const siteConfig = {
     instagram: "", // e.g. "https://www.instagram.com/moja.pjesma.hr" (hidden while empty)
   } as { facebook: string; instagram: string },
 
+  /** Package prices live in config/packages.ts. */
   pricing: {
-    baseSong: 15,
-    videoAddon: 10,
-    expressAddon: 5,
     currency: "€",
   },
 
   /**
-   * Time-limited sale. While it runs the song costs songPrice instead of pricing.baseSong and, when
-   * freeExpressWithVideo is on, express delivery is free with song + video. It switches itself off at
-   * endsAt (prices go back to normal on their own); set active: false to stop it early.
+   * Holiday offer: while it runs the "2 pjesme" bundle (config/packages.ts) is on sale and the top bar
+   * and hero show it with a countdown. It switches itself off at endsAt; set active: false to stop it early.
    */
   sale: {
     active: true as boolean,
-    name: "Božićno-novogodišnja akcija",
-    /** Short name for phones. */
-    shortName: "Božićna akcija",
+    name: "Božićna ponuda",
+    shortName: "Božićna ponuda",
     endsAt: "2027-01-06T23:59:59+01:00",
     endsLabel: "6. 1.",
-    songPrice: 10,
-    freeExpressWithVideo: true as boolean,
   },
 
   delivery: {
@@ -121,12 +115,6 @@ export const musicStyles = [
 export const saleOn = (now: Date = new Date()) =>
   siteConfig.sale.active && now.getTime() < new Date(siteConfig.sale.endsAt).getTime();
 
-/** Song price right now (sale price while the sale runs). */
-export const songPrice = (now?: Date) => (saleOn(now) ? siteConfig.sale.songPrice : siteConfig.pricing.baseSong);
-
-/** True when express is free for this order (sale running and the order includes the video). */
-export const freeExpress = (video: boolean, now?: Date) => saleOn(now) && siteConfig.sale.freeExpressWithVideo && video;
-
 /** "Na Revolutu će pisati Martin B., to smo mi iz moja pjesma." (empty when no name is set) */
 export const recipientLine = () => {
   const n = siteConfig.paymentDetails.revolutName;
@@ -147,6 +135,3 @@ export const revolutPayUrl = (orderId: string) => {
 export const formatPrice = (n: number) =>
   `${Number.isInteger(n) ? n : n.toFixed(2).replace(".", ",")}\u00a0${siteConfig.pricing.currency}`;
 
-/** Sale discount on the song in percent, e.g. 33. */
-export const salePercent = () =>
-  Math.round((1 - siteConfig.sale.songPrice / siteConfig.pricing.baseSong) * 100);

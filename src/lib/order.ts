@@ -1,21 +1,12 @@
-import { freeExpress, musicStyles, occasions, siteConfig, songPrice } from "@/config/site";
+import { musicStyles, occasions } from "@/config/site";
+import { availablePackages, packageById, type PackageId } from "@/config/packages";
 import type { OrderLine, OrderPayload } from "@/types/order";
 
-/** Price breakdown, shared by the form (live total) and the API route (authoritative total). */
-export function priceLines(opts: { video: boolean; express: boolean }): OrderLine[] {
-  const p = siteConfig.pricing;
-  const song = songPrice();
-  const lines: OrderLine[] = [
-    { label: "Personalizirana pjesma (MP3)", price: song, ...(song < p.baseSong && { was: p.baseSong }) },
-  ];
-  if (opts.video) lines.push({ label: "Animirani video / video pozivnica (MP4)", price: p.videoAddon });
-  if (opts.express)
-    lines.push(
-      freeExpress(opts.video)
-        ? { label: "Hitna izrada (isporuka isti dan), gratis uz video", price: 0, was: p.expressAddon }
-        : { label: "Hitna izrada (isporuka isti dan)", price: p.expressAddon },
-    );
-  return lines;
+/** Price of an order: one line for its package. Shared by the form (live total) and the API route (authoritative total). */
+export function priceLines(opts: { package: PackageId }): OrderLine[] {
+  const p = packageById(opts.package);
+  if (!p) return [];
+  return [{ label: p.name, price: p.price, ...(p.was && { was: p.was }) }];
 }
 
 export const totalOf = (lines: OrderLine[]) => lines.reduce((s, l) => s + l.price, 0);
@@ -27,6 +18,7 @@ export type FieldErrors = Partial<Record<keyof OrderPayload, string>>;
 /** Validates the order. Only recipient, story and e-mail are required. Messages are in Croatian. */
 export function validateOrder(o: Partial<OrderPayload>): FieldErrors {
   const e: FieldErrors = {};
+  if (!availablePackages().some((p) => p.id === o.package)) e.package = "Odaberi paket.";
   if (o.occasion && !(occasions as readonly string[]).includes(o.occasion)) e.occasion = "Odaberi prigodu s popisa.";
   if (!o.recipientName?.trim()) e.recipientName = "Upiši ime slavljenika ili primatelja.";
   else if (o.recipientName.length > 80) e.recipientName = "Ime je predugo.";

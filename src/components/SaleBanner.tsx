@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { ArrowRight, Zap } from "lucide-react";
-import { formatPrice, salePercent, saleOn, siteConfig } from "@/config/site";
+import { formatPrice, saleOn, siteConfig } from "@/config/site";
+import { fromPrice, PACKAGES } from "@/config/packages";
 import { parts, useNow } from "@/lib/useNow";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -23,6 +24,7 @@ export function SaleBanner() {
   const now = useNow(1000);
   if (!saleOn(now ? new Date(now) : undefined)) return null;
   const t = now === null ? null : parts(new Date(s.endsAt).getTime() - now);
+  const duo = PACKAGES.find((p) => p.seasonal)!;
 
   return (
     <div className="relative z-50 overflow-hidden bg-night text-white">
@@ -40,12 +42,12 @@ export function SaleBanner() {
       </div>
 
       <Link
-        href="/#narudzba"
+        href="/#cijene"
         className="group relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-5 gap-y-1.5 px-3 py-2 sm:justify-center sm:px-6 sm:py-2.5"
       >
         <span className="flex items-center gap-2">
           <span className="rotate-[-4deg] rounded-md bg-amber px-1.5 py-1 font-display text-sm font-extrabold leading-none text-ink">
-            −{salePercent()}%
+            2 za {formatPrice(duo.price)}
           </span>
           <span className="text-sm leading-tight">
             <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-amber">
@@ -53,18 +55,16 @@ export function SaleBanner() {
               <span className="hidden sm:inline">{s.name}</span>
             </span>
             <span className="font-semibold">
-              Pjesma <s className="font-normal text-white/50">{formatPrice(siteConfig.pricing.baseSong)}</s>{" "}
-              <span className="font-display text-lg font-extrabold text-amber">{formatPrice(s.songPrice)}</span>
+              2 pjesme s videom {duo.was && <s className="font-normal text-white/50">{formatPrice(duo.was)}</s>}{" "}
+              <span className="font-display text-lg font-extrabold text-amber">{formatPrice(duo.price)}</span>
             </span>
           </span>
         </span>
 
-        {s.freeExpressWithVideo && (
-          <span className="hidden items-center gap-1.5 rounded-full border border-white/20 px-3 py-1 text-sm lg:inline-flex">
-            <Zap className="size-4 text-amber" aria-hidden="true" />
-            uz video <b className="text-amber">hitna izrada GRATIS</b>
-          </span>
-        )}
+        <span className="hidden items-center gap-1.5 rounded-full border border-white/20 px-3 py-1 text-sm lg:inline-flex">
+          <Zap className="size-4 text-amber" aria-hidden="true" />
+          paketi već od <b className="text-amber">{formatPrice(fromPrice())}</b>, gotovo isti dan
+        </span>
 
         <span className="flex items-center gap-1 sm:gap-1.5" aria-label={`Akcija vrijedi do ${s.endsLabel}`}>
           <span className="mr-1 hidden text-xs leading-tight text-white/60 sm:inline">
@@ -90,12 +90,10 @@ export function SaleBanner() {
           <ArrowRight className="relative size-4 transition-transform group-hover:translate-x-0.5" />
         </span>
 
-        {s.freeExpressWithVideo && (
-          <span className="w-full text-center text-xs text-white/80 lg:hidden">
-            <Zap className="mb-0.5 inline size-3.5 text-amber" aria-hidden="true" /> Uz video <b className="text-amber">hitna izrada GRATIS</b>
-            <span className="sm:hidden"> · Iskoristi →</span>
-          </span>
-        )}
+        <span className="w-full text-center text-xs text-white/80 lg:hidden">
+          <Zap className="mb-0.5 inline size-3.5 text-amber" aria-hidden="true" /> Paketi već od <b className="text-amber">{formatPrice(fromPrice())}</b>
+          <span className="sm:hidden"> · Pogledaj →</span>
+        </span>
       </Link>
     </div>
   );

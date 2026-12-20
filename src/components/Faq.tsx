@@ -1,21 +1,20 @@
 import { ChevronDown } from "lucide-react";
-import { formatPrice, musicStyles, saleOn, siteConfig, songPrice } from "@/config/site";
+import { formatPrice, musicStyles, siteConfig } from "@/config/site";
+import { availablePackages } from "@/config/packages";
 import { JsonLd } from "./JsonLd";
 
-const p = siteConfig.pricing;
 const d = siteConfig.delivery;
 
 /** The four questions people ask before paying (delivery time, sound, genre, payment). Built per render so sale prices stay current. */
 const getFaqs = () => {
-  const sale = saleOn();
-  const song = sale ? `${formatPrice(songPrice())} (${siteConfig.sale.name}, inače ${formatPrice(p.baseSong)})` : formatPrice(p.baseSong);
-  const express = sale && siteConfig.sale.freeExpressWithVideo
-    ? `(+${formatPrice(p.expressAddon)}, a uz animirani video gratis do ${siteConfig.sale.endsLabel})`
-    : `(+${formatPrice(p.expressAddon)})`;
+  const list = availablePackages()
+    .map((pk) => `${pk.name} ${formatPrice(pk.price)}`)
+    .join(", ");
+  const prices = `Paketi: ${list}. Sve je uključeno u cijenu, bez dodataka.`;
   return [
   {
     q: "Koliko traje izrada?",
-    a: `Gotovu pjesmu dobivaš na e-mail za ${d.standard} od uplate. Trebaš je brže? Uz hitnu izradu ${express} stiže ${d.express}.`,
+    a: `Paketi Pjesma + video i Obiteljski paket stižu na e-mail ${d.express}, uključeno u cijenu. Mini pjesmica i Video pozivnica stižu za ${d.standard} od uplate.`,
   },
   {
     q: "Kako zvuči gotova pjesma?",
@@ -29,12 +28,12 @@ const getFaqs = () => {
     q: "Kako se plaća?",
     a:
       siteConfig.orderMode === "manual"
-        ? `Uplatiš iznos Revolutom${siteConfig.paymentDetails.iban ? " ili običnom bankovnom uplatom na naš IBAN iz bilo koje banke" : ""}, s kodom narudžbe u opisu uplate, i pošalješ nam detalje na mail. Pjesma je ${song}, animirani video +${formatPrice(p.videoAddon)}. S izradom krećemo čim vidimo uplatu.`
+        ? `Uplatiš iznos Revolutom${siteConfig.paymentDetails.iban ? " ili običnom bankovnom uplatom na naš IBAN iz bilo koje banke" : ""}, s kodom narudžbe u opisu uplate, i pošalješ nam detalje na mail. ${prices} S izradom krećemo čim vidimo uplatu.`
         : siteConfig.checkout === "stripe"
-        ? `Nakon narudžbe plaćaš na službenoj Stripe stranici za plaćanje: karticom, Apple Payem ili Google Payem, bez registracije. Iznos je već upisan, a podatke kartice ne vidimo. Pjesma je ${song}, animirani video +${formatPrice(p.videoAddon)}. S izradom krećemo čim plaćanje prođe.`
+        ? `Nakon narudžbe plaćaš na službenoj Stripe stranici za plaćanje: karticom, Apple Payem ili Google Payem, bez registracije. Iznos je već upisan, a podatke kartice ne vidimo. ${prices} S izradom krećemo čim plaćanje prođe.`
         : siteConfig.checkout === "paypal"
-        ? `Nakon narudžbe plaćaš preko PayPala: karticom, bez PayPal računa, ili PayPalom. Iznos je već upisan. Pjesma je ${song}, animirani video +${formatPrice(p.videoAddon)}. S izradom krećemo čim plaćanje prođe.`
-        : `Nakon narudžbe odmah dobivaš link za plaćanje preko službene Revolut stranice: karticom, Apple Payem ili Revolutom, bez registracije. Pjesma je ${song}, animirani video +${formatPrice(p.videoAddon)}. S izradom krećemo čim vidimo uplatu.`,
+        ? `Nakon narudžbe plaćaš preko PayPala: karticom, bez PayPal računa, ili PayPalom. Iznos je već upisan. ${prices} S izradom krećemo čim plaćanje prođe.`
+        : `Nakon narudžbe odmah dobivaš link za plaćanje preko službene Revolut stranice: karticom, Apple Payem ili Revolutom, bez registracije. ${prices} S izradom krećemo čim vidimo uplatu.`,
   },
   ];
 };

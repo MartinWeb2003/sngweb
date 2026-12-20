@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { siteConfig } from "@/config/site";
-import { SongPrice } from "./Price";
+import { FromPrice } from "./Price";
 
 const lines: { text: string; accent?: boolean }[][] = [
   [{ text: "Jedna" }, { text: "pjesma." }],
@@ -105,8 +105,8 @@ export function CtaSection() {
           className={`mx-auto mt-8 max-w-xl text-lg leading-relaxed text-white/70 sm:text-xl ${on("animate-rise")}`}
           style={{ animationDelay: "1250ms" }}
         >
-          Upiši ime i par riječi o njima, ostalo je na nama. Od <SongPrice wasClassName="text-white/45" />, uz hitnu izradu
-          gotovo {siteConfig.delivery.express}.
+          Upiši ime i par riječi o njima, ostalo je na nama. Od <FromPrice />, a paket Pjesma + video gotov je
+          {" "}{siteConfig.delivery.express}.
         </p>
 
         <div className={`mt-10 flex justify-center ${on("animate-rise")}`} style={{ animationDelay: "1500ms" }}>

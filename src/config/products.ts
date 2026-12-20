@@ -37,7 +37,7 @@ export const products: Product[] = [
     description: "Pozivnica koja se pjeva. Datum, mjesto i ime slavljenika u pjesmi i na ekranu, za rođendane, krštenja i vjenčanja.",
     includes: ["Detalji proslave u videu", "Spremno za grupu"],
     href: "/video-pozivnice",
-    preset: { occasion: "Pozivnica (Krštenje/Vjenčanje)", video: true },
+    preset: { occasion: "Pozivnica (Krštenje/Vjenčanje)", package: "pozivnica" },
   },
   {
     id: "kumstvo",

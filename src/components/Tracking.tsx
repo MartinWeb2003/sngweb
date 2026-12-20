@@ -45,7 +45,7 @@ export function Tracking() {
   useEffect(() => {
     const onPick = (e: Event) => {
       const d = (e as CustomEvent<PreselectDetail>).detail ?? {};
-      track("package_pick", { paket: d.video ? "pjesma + video" : "pjesma", ...(d.express ? { express: true } : {}), ...(d.occasion ? { prigoda: d.occasion } : {}) });
+      track("package_pick", { paket: d.package ?? (d.video ? "standard" : "-"), ...(d.occasion ? { prigoda: d.occasion } : {}) });
     };
     window.addEventListener(PRESELECT_EVENT, onPick);
     return () => window.removeEventListener(PRESELECT_EVENT, onPick);

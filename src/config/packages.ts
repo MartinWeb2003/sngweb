@@ -1,0 +1,129 @@
+import { saleOn } from "./site";
+
+/**
+ * What customers buy: one package each, no add-ons. Prices, contents and delivery live here;
+ * the order form, pricing section, Stripe, e-mails and admin all read from this list.
+ */
+export type PackageId = "mini" | "standard" | "pozivnica" | "obitelj" | "duo";
+
+export interface Package {
+  id: PackageId;
+  name: string;
+  price: number;
+  /** One line under the name. */
+  short: string;
+  /** What's inside, shown as check rows. */
+  includes: string[];
+  /** Delivery promise, e.g. "isti dan". */
+  delivery: string;
+  /** Fulfilment flags stored with the order (admin board, e-mails). */
+  video: boolean;
+  express: boolean;
+  badge?: string;
+  /** Only offered while the holiday offer (siteConfig.sale) runs. */
+  seasonal?: boolean;
+  /** Real reference price for bundles (2 × 15 €), shown struck through. */
+  was?: number;
+  /** The form asks about two people instead of one. */
+  twoPeople?: boolean;
+}
+
+export const PACKAGES: Package[] = [
+  {
+    id: "mini",
+    name: "Mini pjesmica",
+    price: 7,
+    short: "Kratka pjesma s imenom, za brzu čestitku",
+    includes: ["45 do 60 sekundi: strofa i refren s imenom", "Kratki video za WhatsApp i Viber", "Gotovo za 1 do 2 dana"],
+    delivery: "1 do 2 dana",
+    video: true,
+    express: false,
+  },
+  {
+    id: "standard",
+    name: "Pjesma + video",
+    price: 15,
+    short: "Cijela pjesma i animirani video",
+    includes: [
+      "Cijela pjesma s imenom i vašim forama (MP3)",
+      "Animirani video za WhatsApp i Viber (MP4)",
+      "Hitna izrada uključena: gotovo isti dan",
+      "Jedna besplatna izmjena teksta",
+    ],
+    delivery: "isti dan",
+    video: true,
+    express: true,
+    badge: "Najpopularnije",
+  },
+  {
+    id: "pozivnica",
+    name: "Video pozivnica",
+    price: 10,
+    short: "Za rođendan, krštenje ili vjenčanje",
+    includes: [
+      "Pjesma s imenom slavljenika i detaljima proslave",
+      "Animirani video: datum, sat i mjesto na ekranu",
+      "Spremno za slanje gostima na WhatsApp i Viber",
+      "Izmjena detalja besplatna (sat, mjesto, datum)",
+    ],
+    delivery: "1 do 2 dana",
+    video: true,
+    express: false,
+  },
+  {
+    id: "obitelj",
+    name: "Obiteljski paket",
+    price: 22,
+    short: "Za velike prigode i cijelu obitelj",
+    includes: [
+      "Sve iz paketa Pjesma + video",
+      "Druga verzija pjesme u drugom stilu",
+      "Tekst pjesme kao čestitka za ispis (PDF)",
+    ],
+    delivery: "isti dan",
+    video: true,
+    express: true,
+  },
+  {
+    id: "duo",
+    name: "2 pjesme",
+    price: 25,
+    was: 30,
+    short: "Dvije osobe, dvije pjesme s videom",
+    includes: ["Dvije pjesme, svaka sa svojim imenom", "Animirani video za obje", "Hitna izrada uključena"],
+    delivery: "isti dan",
+    video: true,
+    express: true,
+    badge: "Božićna ponuda",
+    seasonal: true,
+    twoPeople: true,
+  },
+];
+
+export const DEFAULT_PACKAGE: PackageId = "standard";
+
+export const packageById = (id: string | null | undefined) => PACKAGES.find((p) => p.id === id);
+
+/** Packages on offer right now (the seasonal bundle only while the holiday offer runs). */
+export const availablePackages = (now?: Date) => PACKAGES.filter((p) => !p.seasonal || saleOn(now));
+
+/** Lowest price on offer, for "već od 7 €". */
+export const fromPrice = () => Math.min(...availablePackages().map((p) => p.price));
+
+/** Orders saved before the package column existed carry the package as "[paket:mini] " in front of the story. */
+export const STORY_TAG = /^\[paket:(\w+)\]\s*/;
+
+/** Package of a saved order, or undefined for orders from before packages (song + add-ons). */
+export function packageOfRow(r: { package?: string | null; story?: string | null }) {
+  return packageById(r.package) ?? packageById(r.story?.match(STORY_TAG)?.[1]);
+}
+
+/** Story without the fallback package tag. */
+export const cleanStory = (story: string) => story.replace(STORY_TAG, "");
+
+/** "Pjesma + video" for package orders, "Pjesma + video, hitno" for old add-on orders. */
+export function packageLabel(r: { package?: string | null; story?: string | null; video: boolean; express: boolean }) {
+  const p = packageOfRow(r);
+  if (p) return p.name;
+  return `${r.video ? "Pjesma + video" : "Pjesma"}${r.express ? ", hitno" : ""}`;
+}

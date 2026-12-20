@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Check, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, Mail, Plus, ShieldCheck, Video, Zap } from "lucide-react";
-import { formatPrice, musicStyles, occasions, paymentNote, recipientLine, revolutPayUrl, saleOn, siteConfig } from "@/config/site";
-import { SongPrice } from "./Price";
+import { ArrowRight, Check, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, Mail, ShieldCheck, Zap } from "lucide-react";
+import { formatPrice, musicStyles, occasions, paymentNote, recipientLine, revolutPayUrl, siteConfig } from "@/config/site";
+import { DEFAULT_PACKAGE, packageById, type PackageId } from "@/config/packages";
+import { PackagePicker } from "./PackagePicker";
 import { prigodaPresets, PRIGODA_PARAM } from "@/config/products";
 import { track } from "@/lib/analytics";
 import { getAttribution } from "@/lib/attribution";
@@ -17,8 +18,9 @@ import type { OrderLine, OrderPayload, OrderResponse, PreselectDetail } from "@/
 type Done = { orderId: string; total: number; lines: OrderLine[]; emailed: boolean };
 
 const emptyOrder = (defaults: Partial<OrderPayload>): OrderPayload => ({
-  video: false,
-  express: false,
+  package: DEFAULT_PACKAGE,
+  video: true,
+  express: true,
   occasion: "",
   recipientName: "",
   musicStyle: "",
@@ -35,6 +37,8 @@ const emptyOrder = (defaults: Partial<OrderPayload>): OrderPayload => ({
 const EXTRA_FIELDS: (keyof OrderPayload)[] = ["occasion", "musicStyle", "eventDate", "customerName", "customerPhone"];
 
 interface Props {
+  /** Package picked when the form opens (invitation pages pick "pozivnica"). */
+  defaultPackage?: PackageId;
   /** Which payment the server has set up (from paymentProvider()); only changes the copy. */
   checkout?: "stripe" | "paypal" | "revolut";
   defaultOccasion?: string;
@@ -46,8 +50,9 @@ interface Props {
  * One short form: three required fields (for whom, a few words, e-mail), two add-on toggles,
  * and everything else tucked into an optional "more details" panel.
  */
-export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Složi svoju pjesmu", checkout = "revolut" }: Props) {
-  const defaults = { occasion: defaultOccasion ?? "", video: defaultVideo ?? false };
+export function OrderConfigurator({ defaultOccasion, defaultPackage, defaultVideo, heading = "Složi svoju pjesmu", checkout = "revolut" }: Props) {
+  void defaultVideo; // every package now includes a video
+  const defaults = { occasion: defaultOccasion ?? "", ...(defaultPackage && { package: defaultPackage }) };
   const [order, setOrder] = useState<OrderPayload>(() => emptyOrder(defaults));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [moreOpen, setMoreOpen] = useState(false);
@@ -67,8 +72,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
   const lines = priceLines(order);
   const total = totalOf(lines);
   const regularTotal = lines.reduce((s, l) => s + (l.was ?? l.price), 0);
-  const sale = saleOn();
-  const expressPromo = sale && siteConfig.sale.freeExpressWithVideo;
+  const pkg = packageById(order.package) ?? packageById(DEFAULT_PACKAGE)!;
 
   const startedRef = useRef(false);
   const set = <K extends keyof OrderPayload>(key: K, value: OrderPayload[K]) => {
@@ -87,8 +91,8 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
       setDone(null);
       setOrder((o) => ({
         ...o,
-        ...(d.video !== undefined && { video: d.video }),
-        ...(d.express !== undefined && { express: d.express }),
+        ...(d.package && { package: d.package }),
+        ...(!d.package && d.video && o.package === "mini" && { package: DEFAULT_PACKAGE }),
         ...(d.occasion && { occasion: d.occasion }),
         ...(d.musicStyle && { musicStyle: d.musicStyle }),
       }));
@@ -186,7 +190,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
             value: data.total,
             currency: "EUR",
             content_type: "product",
-            content_ids: [order.video ? "pjesma-video" : "pjesma"],
+            content_ids: [order.package],
             content_category: order.occasion || "Ostalo",
             num_items: 1,
           };
@@ -234,7 +238,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
         <div className="lg:sticky lg:top-24 lg:self-start">
           <h2 className="font-display text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">{heading}</h2>
           <p className="mt-3 text-lg leading-relaxed text-ink-soft">
-            Tri polja i plaćanje. Narudžba je potvrđena čim plaćanje prođe.
+            Odaberi paket, upiši tri polja i plati. Narudžba je potvrđena čim plaćanje prođe.
           </p>
           <ul className="mt-6 space-y-3 text-ink-soft">
             {[
@@ -281,8 +285,10 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
               }}
             >
               <div className="space-y-5 px-5 pb-6 pt-6 sm:px-8 sm:pt-8">
+                <PackagePicker value={order.package} onChange={(id) => set("package", id)} error={errors.package} />
+
                 <Field
-                  label="Za koga je pjesma?"
+                  label={pkg.twoPeople ? "Za koga su pjesme? (dva imena)" : "Za koga je pjesma?"}
                   error={errors.recipientName}
                   input={(id, describedBy) => (
                     <input
@@ -292,7 +298,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
                       name="recipientName"
                       value={order.recipientName}
                       onChange={(e) => set("recipientName", e.target.value)}
-                      placeholder="npr. Ivan, baka Mara, Ana i Marko"
+                      placeholder={pkg.twoPeople ? "npr. mama Ana i tata Ivo" : "npr. Ivan, baka Mara, Ana i Marko"}
                       autoComplete="off"
                       maxLength={80}
                       className={inputCls(errors.recipientName)}
@@ -302,7 +308,7 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
 
                 <Field
                   label="Par riječi o njima"
-                  hint="Može i samo jedna riječ"
+                  hint={pkg.twoPeople ? "Napiši nešto o svakome od njih" : "Može i samo jedna riječ"}
                   error={errors.storyDetails}
                   input={(id, describedBy) => (
                     <textarea
@@ -341,48 +347,6 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
                   )}
                 />
 
-                <fieldset>
-                  <legend className="font-display text-base font-bold">Želiš još nešto? Klikni da dodaš</legend>
-                  <p className="mb-3 mt-1 text-sm text-ink-soft">
-                    Bez dodataka dobivaš pjesmu (MP3) za <SongPrice />. Video i hitna izrada se ne
-                    dodaju sami, označi ih ako ih želiš.
-                    {expressPromo && (
-                      <>
-                        {" "}
-                        <b className="text-coral-dark">{siteConfig.sale.name}: uz video je hitna izrada gratis.</b>
-                      </>
-                    )}
-                  </p>
-                  <div className="grid gap-3 pt-1 sm:grid-cols-2">
-                    <AddOn
-                      checked={order.video}
-                      onChange={(v) => set("video", v)}
-                      icon={<Video className="size-5" />}
-                      title="Animirani video"
-                      text="Za WhatsApp i Viber"
-                      price={`+${formatPrice(siteConfig.pricing.videoAddon)}`}
-                      badge="Najpopularnije"
-                    />
-                    <AddOn
-                      checked={order.express}
-                      onChange={(v) => set("express", v)}
-                      icon={<Zap className="size-5" />}
-                      title="Hitna izrada"
-                      text={expressPromo && !order.video ? "Gratis uz animirani video" : `Gotovo ${siteConfig.delivery.express}`}
-                      price={
-                        expressPromo && order.video ? (
-                          <>
-                            <s className="text-sm font-normal text-ink-soft">+{formatPrice(siteConfig.pricing.expressAddon)}</s>{" "}
-                            <span className="text-coral-dark">gratis</span>
-                          </>
-                        ) : (
-                          `+${formatPrice(siteConfig.pricing.expressAddon)}`
-                        )
-                      }
-                      badge={expressPromo ? (order.video ? "Gratis uz video" : "Akcija") : undefined}
-                    />
-                  </div>
-                </fieldset>
 
                 <div className="rounded-2xl border border-line">
                   <button
@@ -476,17 +440,17 @@ export function OrderConfigurator({ defaultOccasion, defaultVideo, heading = "Sl
                   )}
                 </div>
 
-                {soon && !order.express && (
+                {soon && !pkg.express && (
                   <div className="flex flex-col gap-3 rounded-2xl bg-amber-soft p-4 text-sm sm:flex-row sm:items-center" role="status">
                     <p className="flex-1">
-                      <b>Proslava je uskoro!</b> Dodaj hitnu izradu ({expressPromo && order.video ? "gratis uz video" : `+${formatPrice(siteConfig.pricing.expressAddon)}`}) za isporuku danas.
+                      <b>Proslava je uskoro!</b> {pkg.name} stiže za {pkg.delivery}. Paket Pjesma + video ({formatPrice(packageById("standard")!.price)}) je gotov isti dan.
                     </p>
                     <button
                       type="button"
-                      onClick={() => set("express", true)}
+                      onClick={() => set("package", "standard")}
                       className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-ink px-4 font-semibold text-white"
                     >
-                      <Zap className="size-4" /> Dodaj hitnu izradu
+                      <Zap className="size-4" /> Uzmi Pjesma + video
                     </button>
                   </div>
                 )}
@@ -562,60 +526,6 @@ const inputCls = (error?: string) =>
   `block w-full min-h-12 rounded-xl border bg-cream/40 px-4 text-base outline-none transition placeholder:text-ink-soft/50 focus:bg-white focus:ring-4 ${
     error ? "border-red-400 focus:ring-red-100" : "border-line focus:border-coral focus:ring-coral/15"
   }`;
-
-function AddOn(props: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  icon: ReactNode;
-  title: string;
-  text: string;
-  price: ReactNode;
-  badge?: string;
-}) {
-  return (
-    <label
-      className={`relative flex cursor-pointer flex-col gap-3 rounded-2xl border-2 p-3 transition ${
-        props.checked ? "border-coral bg-coral/5" : "border-dashed border-ink/25 hover:border-ink/50"
-      }`}
-    >
-      {props.badge && (
-        <span className="absolute -top-2.5 right-3 rounded-full bg-amber px-2 py-0.5 text-[11px] font-bold">{props.badge}</span>
-      )}
-      <input type="checkbox" className="peer sr-only" checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} />
-      <span className="flex items-center gap-3">
-        <span
-          className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${
-            props.checked ? "bg-coral text-white" : "bg-cream-2 text-ink"
-          }`}
-        >
-          {props.icon}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">{props.title}</span>
-          <span className="block text-xs text-ink-soft">{props.text}</span>
-        </span>
-        <span className="font-display font-bold">{props.price}</span>
-      </span>
-      {/* Explicit add / added state, so nobody assumes the add-on is already included. */}
-      <span
-        aria-hidden="true"
-        className={`flex min-h-10 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition peer-focus-visible:ring-4 peer-focus-visible:ring-coral/30 ${
-          props.checked ? "bg-coral text-white" : "bg-ink/5 text-ink"
-        }`}
-      >
-        {props.checked ? (
-          <>
-            <Check className="size-4" /> Dodano
-          </>
-        ) : (
-          <>
-            <Plus className="size-4" /> Dodaj
-          </>
-        )}
-      </span>
-    </label>
-  );
-}
 
 function PillGroup(props: {
   legend: string;

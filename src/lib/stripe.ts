@@ -2,7 +2,7 @@ import "server-only";
 import Stripe from "stripe";
 import { siteConfig } from "@/config/site";
 import { dbId } from "./db";
-import { priceLines } from "./order";
+import type { OrderLine } from "@/types/order";
 
 /**
  * Stripe Checkout: card, Apple Pay and Google Pay with the exact amount filled in.
@@ -19,8 +19,8 @@ export interface CheckoutInput {
   orderId: string;
   recipientName: string;
   customerEmail: string;
-  video: boolean;
-  express: boolean;
+  /** What to charge, one checkout line each (from priceLines, or the saved total for the pay-later link). */
+  lines: OrderLine[];
 }
 
 /** Creates a Checkout Session for an order and returns its URL (valid for 24 h), or null on failure. */
@@ -36,7 +36,7 @@ export async function createCheckout(o: CheckoutInput): Promise<string | null> {
       metadata: { order_id: id },
       payment_intent_data: { description: `Narudžba ${id}`, metadata: { order_id: id } },
       // Same server-side prices as the order itself, one line per item.
-      line_items: priceLines(o).filter((l) => l.price > 0).map((l, i) => ({
+      line_items: o.lines.filter((l) => l.price > 0).map((l, i) => ({
         quantity: 1,
         price_data: {
           currency: "eur",

@@ -1,5 +1,6 @@
 import "server-only";
 import type { OrderPayload } from "@/types/order";
+import { cleanStory } from "@/config/packages";
 import { DELIVERED_VISIBLE_DAYS, type OrderStatus } from "./status";
 
 /**
@@ -17,6 +18,8 @@ export interface OrderRow {
   started_at?: string | null;
   delivered_at?: string | null;
   total_eur: number;
+  /** From supabase/007_packages.sql (absent until it runs; then the package is tagged in front of the story). */
+  package?: string | null;
   video: boolean;
   express: boolean;
   recipient_name: string;
@@ -87,6 +90,7 @@ export async function insertOrder(
   const base = {
     id: dbId(orderId),
     total_eur: total,
+    package: o.package,
     video: o.video,
     express: o.express,
     recipient_name: o.recipientName,
@@ -101,6 +105,16 @@ export async function insertOrder(
   const post = (row: object) => rest("orders", { method: "POST", prefer: "return=minimal", body: JSON.stringify(row) });
 
   let res = await post(tracking ? { ...base, ...tracking } : base);
+  // 007_packages.sql not run yet → save without the column and keep the package as a tag in front of the story.
+  if (res.status === 400) {
+    const text = await res.clone().text();
+    if (/package/i.test(text)) {
+      console.warn("[db] package column missing, run supabase/007_packages.sql. Tagging the story instead.");
+      const { package: pkg, ...rest } = base;
+      const tagged = { ...rest, story: `[paket:${pkg}] ${cleanStory(rest.story)}` };
+      res = await post(tracking ? { ...tagged, ...tracking } : tagged);
+    }
+  }
   // 003_ads_tracking.sql not run yet → PostgREST rejects the unknown columns. Save the order without them.
   if (tracking && res.status === 400) {
     const text = await res.text();

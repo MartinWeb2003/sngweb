@@ -2,6 +2,7 @@ import { revolutPayUrl, siteConfig } from "@/config/site";
 import { dbEnabled, getOrder } from "@/lib/db";
 import { verifyPay } from "@/lib/sign";
 import { openCheckout } from "@/lib/checkout";
+import { packageLabel } from "@/config/packages";
 
 /**
  * Lasting pay link from e-mails and the "čeka uplatu" bar. Stripe sessions and PayPal orders expire, so this
@@ -21,8 +22,8 @@ export async function GET(req: Request) {
     orderId: row.id,
     recipientName: row.recipient_name,
     customerEmail: row.customer_email,
-    video: row.video,
-    express: row.express,
+    // The price saved with the order, so a later visit never charges a different amount.
+    lines: [{ label: packageLabel(row), price: Number(row.total_eur) }],
   });
   return Response.redirect(url ?? revolutPayUrl(row.id), 303);
 }

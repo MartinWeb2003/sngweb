@@ -8,7 +8,7 @@ const steps = [
     text:
       siteConfig.orderMode === "manual"
         ? "Odabereš paket, uplatiš iznos i pošalješ nam mail: za koga je pjesma i par riječi o toj osobi."
-        : "Za koga je pjesma i par riječi o njima. Želiš li video ili hitnu izradu, odabereš jednim klikom.",
+        : "Odabereš paket, upišeš za koga je pjesma i par riječi o njima. Sve ostalo je uključeno u cijenu.",
   },
   {
     icon: Sparkles,
@@ -18,7 +18,7 @@ const steps = [
   {
     icon: Mail,
     title: "Stiže na tvoj e-mail",
-    text: `Za ${siteConfig.delivery.standard} (ili ${siteConfig.delivery.express} uz hitnu izradu) dobivaš gotov MP3/MP4, spreman za puštanje na fešti ili slanje na WhatsApp.`,
+    text: "Uz paket Pjesma + video već isti dan dobivaš gotov MP3 i MP4, spreman za puštanje na fešti ili slanje na WhatsApp.",
   },
 ];
 

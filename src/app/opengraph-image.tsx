@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { fromPrice } from "@/config/packages";
 import { formatPrice, siteConfig } from "@/config/site";
 
 export const alt = "moja pjesma: personalizirana pjesma po narudžbi i animirana video čestitka";
@@ -51,7 +52,7 @@ export default function OpengraphImage() {
             borderRadius: 999,
           }}
         >
-          već od {formatPrice(siteConfig.pricing.baseSong)}
+          već od {formatPrice(fromPrice())}
         </div>
       </div>
     ),

@@ -8,6 +8,7 @@ import { openCheckout, paymentProvider } from "@/lib/checkout";
 import { requestContext, sendCapiEvent } from "@/lib/meta-capi";
 import { recordEvent, requestFacts } from "@/lib/analytics-server";
 import { orderEventId, priceLines, totalOf, validateOrder } from "@/lib/order";
+import { DEFAULT_PACKAGE, packageById } from "@/config/packages";
 import type { OrderPayload, OrderResponse } from "@/types/order";
 
 const str = (v: unknown, max = 3000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -80,9 +81,11 @@ export async function POST(req: Request) {
     return json({ ok: false, error: "Neispravan zahtjev." }, 400);
   }
 
+  const pkg = packageById(str(raw.package, 20)) ?? packageById(DEFAULT_PACKAGE)!;
   const order: OrderPayload = {
-    video: raw.video === true,
-    express: raw.express === true,
+    package: pkg.id,
+    video: pkg.video,
+    express: pkg.express,
     occasion: str(raw.occasion, 60),
     recipientName: str(raw.recipientName, 80),
     musicStyle: str(raw.musicStyle, 60),
@@ -179,8 +182,7 @@ export async function POST(req: Request) {
       orderId,
       recipientName: order.recipientName,
       customerEmail: order.customerEmail,
-      video: order.video,
-      express: order.express,
+      lines,
     });
     if (!payUrl) return json({ ok: false, error: `Plaćanje se trenutno ne može otvoriti, narudžba nije poslana. ${tryAgain}` }, 502);
     if (total > 0) after(() => scheduleReminders(orderId, order, total));

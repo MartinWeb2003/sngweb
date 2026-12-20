@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { packageLabel } from "@/config/packages";
 import { CheckCircle2, Clock, ShieldAlert } from "lucide-react";
 import { formatPrice, paymentNote } from "@/config/site";
 import { Logo } from "@/components/Logo";
@@ -78,8 +79,7 @@ export default async function ConfirmPage({ searchParams }: PageProps<"/potvrda"
               <dd>{order.recipient_name}</dd>
               <dt className="text-ink-soft">Paket</dt>
               <dd>
-                {order.video ? "Pjesma + video" : "Pjesma"}
-                {order.express ? ", hitno" : ""}
+                {packageLabel(order)}
               </dd>
               <dt className="text-ink-soft">Prigoda</dt>
               <dd>{orDefault(order.occasion ?? "")}</dd>
