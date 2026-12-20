@@ -71,7 +71,7 @@ export function adSource(a?: OrderPayload["attribution"]) {
 function briefHtml(order: OrderPayload, lines: OrderLine[], total: number) {
   return `<table style="border-collapse:collapse;font-size:14px;margin-bottom:12px">
 ${row("Paket", `<b>${esc(packageLabel(order))}</b>`)}
-${row("Isporuka", order.express ? "<b style='color:#d8442a'>HITNO, isti dan</b>" : siteConfig.delivery.standard)}
+${row("Isporuka", order.express && order.video ? "<b style='color:#d8442a'>HITNO, isti dan</b>" : order.express ? "isti dan" : siteConfig.delivery.standard)}
 ${row("Prigoda", esc(orDefault(order.occasion)))}
 ${row("Za koga", `<b>${esc(order.recipientName)}</b>`)}
 ${row("Stil", esc(orDefault(order.musicStyle)))}
@@ -91,7 +91,7 @@ ${priceTable(lines, total)}
 
 function briefText(order: OrderPayload, total: number) {
   return [
-    `Paket: ${packageLabel(order)}${order.express ? " (HITNO, isti dan)" : ""}`,
+    `Paket: ${packageLabel(order)}${order.express && order.video ? " (HITNO, isti dan)" : ""}`,
     `Prigoda: ${orDefault(order.occasion)}`,
     `Za koga: ${order.recipientName}`,
     `Stil: ${orDefault(order.musicStyle)}`,
@@ -154,15 +154,18 @@ export function paidOwnerEmail(r: OrderRow, via: string) {
   const orderId = `#${r.id}`;
   const total = r.total_eur;
   const preko = via === "PayPal" ? "PayPala" : via === "Stripe" ? "Stripea" : via;
-  const subject = `PLAĆENO ${formatPrice(total)}: ${order.occasion || "pjesma"} za ${order.recipientName} (${orderId})${order.express ? " | HITNO" : ""}`;
+  // HITNO only when there is handmade work (the video); song-only orders are made and sent automatically.
+  const urgent = order.express && order.video;
+  const automatic = !order.video && !!r.gen?.preview_lyrics;
+  const subject = `PLAĆENO ${formatPrice(total)}: ${order.occasion || "pjesma"} za ${order.recipientName} (${orderId})${urgent ? " | HITNO" : automatic ? " | automatski" : ""}`;
   const banner = `<div style="border:2px solid #16a34a;background:#f0fdf4;border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:14px;line-height:1.55">
 <div style="font-weight:700;color:#15803d;margin-bottom:4px">Plaćeno ${formatPrice(total)} preko ${esc(preko)}</div>
-${esc(via)} je potvrdio plaćanje (${esc(paidAt(r))}). Narudžba je potvrđena, kupac je dobio potvrdu i možeš krenuti s izradom.${
-    order.express ? `<br><b style="color:#d8442a">HITNO: isporuka isti dan.</b>` : ""
-  }
+${esc(via)} je potvrdio plaćanje (${esc(paidAt(r))}). Narudžba je potvrđena i kupac je dobio potvrdu.${
+    automatic ? " Pjesma se radi automatski i stiže kupcu za par minuta, ne trebaš ništa raditi." : " Možeš krenuti s izradom."
+  }${urgent ? `<br><b style="color:#d8442a">HITNO: isporuka isti dan.</b>` : ""}
 </div>`;
   const html = shell(`Nova plaćena narudžba ${esc(orderId)}`, `${banner}\n${briefHtml(order, [{ label: packageLabel(r), price: Number(r.total_eur) }], total)}`);
-  const text = [`PLAĆENO ${formatPrice(total)} preko ${preko}: narudžba ${orderId} je potvrđena, kreni s izradom.`, ...briefText(order, total)]
+  const text = [`PLAĆENO ${formatPrice(total)} preko ${preko}: narudžba ${orderId} je potvrđena${automatic ? ", pjesma ide kupcu automatski." : ", kreni s izradom."}`, ...briefText(order, total)]
     .filter(Boolean)
     .join("\n");
   return { subject, html, text };
