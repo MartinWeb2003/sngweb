@@ -4,7 +4,7 @@ import { saleOn } from "./site";
  * What customers buy: one package each, no add-ons. Prices, contents and delivery live here;
  * the order form, pricing section, Stripe, e-mails and admin all read from this list.
  */
-export type PackageId = "mini" | "standard" | "pozivnica" | "obitelj" | "duo";
+export type PackageId = "mini" | "pjesma" | "standard" | "pozivnica" | "obitelj" | "duo";
 
 export interface Package {
   id: PackageId;
@@ -12,6 +12,8 @@ export interface Package {
   price: number;
   /** One line under the name. */
   short: string;
+  /** Pay button on the preview page, in the accusative: "Uzmi {cta} za 15 €". */
+  cta: string;
   /** What's inside, shown as check rows. */
   includes: string[];
   /** Delivery promise, e.g. "isti dan". */
@@ -31,6 +33,7 @@ export interface Package {
 export const PACKAGES: Package[] = [
   {
     id: "mini",
+    cta: "mini pjesmicu",
     name: "Mini pjesmica",
     price: 7,
     short: "Kratka pjesma s imenom, za brzu čestitku",
@@ -40,7 +43,20 @@ export const PACKAGES: Package[] = [
     express: false,
   },
   {
+    // No video: with automatic songs this one is made and e-mailed without any work by the owner.
+    id: "pjesma",
+    cta: "pjesmu",
+    name: "Samo pjesma",
+    price: 10,
+    short: "Cijela pjesma s imenom, bez videa",
+    includes: ["Cijela pjesma s imenom i vašim forama (MP3)", "Stiže na e-mail par minuta nakon plaćanja", "Jedna besplatna izmjena teksta"],
+    delivery: "isti dan",
+    video: false,
+    express: true,
+  },
+  {
     id: "standard",
+    cta: "pjesmu i video",
     name: "Pjesma + video",
     price: 15,
     short: "Cijela pjesma i animirani video",
@@ -57,6 +73,7 @@ export const PACKAGES: Package[] = [
   },
   {
     id: "pozivnica",
+    cta: "pozivnicu",
     name: "Video pozivnica",
     price: 10,
     short: "Za rođendan, krštenje ili vjenčanje",
@@ -72,6 +89,7 @@ export const PACKAGES: Package[] = [
   },
   {
     id: "obitelj",
+    cta: "obiteljski paket",
     name: "Obiteljski paket",
     price: 22,
     short: "Za velike prigode i cijelu obitelj",
@@ -86,6 +104,7 @@ export const PACKAGES: Package[] = [
   },
   {
     id: "duo",
+    cta: "2 pjesme",
     name: "2 pjesme",
     price: 25,
     was: 30,
@@ -101,6 +120,21 @@ export const PACKAGES: Package[] = [
 ];
 
 export const DEFAULT_PACKAGE: PackageId = "standard";
+
+/**
+ * Add-on on the preview page: the song's lyrics as a print-ready PDF, built on the fly from the stored lyrics
+ * (/api/pjesma/tekst), so it costs nothing to make. Included in packages listed in `includedIn`.
+ */
+export const LYRICS_PDF = {
+  price: 3,
+  name: "Tekst pjesme za ispis (PDF)",
+  short: "Lijepo složen tekst, za uokviriti ili priložiti uz poklon",
+  includedIn: ["obitelj"] as PackageId[],
+};
+
+/** Whether a (paid) order gets the lyrics PDF: bought as an add-on or included in the package. */
+export const hasLyricsPdf = (r: { package?: string | null; story?: string | null; gen?: { pdf?: boolean } | null }) =>
+  !!r.gen?.pdf || LYRICS_PDF.includedIn.includes(packageOfRow(r)?.id as PackageId);
 
 export const packageById = (id: string | null | undefined) => PACKAGES.find((p) => p.id === id);
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { siteConfig } from "@/config/site";
+import { siteConfig, showPrices } from "@/config/site";
 import { FromPrice } from "./Price";
 
 const lines: { text: string; accent?: boolean }[][] = [
@@ -107,7 +107,7 @@ export function CtaSection() {
         >
           Odgovori na par pitanja, ostalo je na nama.{" "}
           {siteConfig.preview.enabled ? `Prvih ${siteConfig.preview.seconds} sekundi čuješ besplatno, a platiš tek ako ti se svidi. ` : ""}
-          Od <FromPrice />.
+          {showPrices() && <>Od <FromPrice />.</>}
         </p>
 
         <div className={`mt-10 flex justify-center ${on("animate-rise")}`} style={{ animationDelay: "1500ms" }}>

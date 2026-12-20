@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Hide the Next.js dev badge (bottom left). It only ever shows in `next dev`.
   devIndicators: false,
+  // The lyrics PDF renders on the server with fonts read from disk.
+  serverExternalPackages: ["@react-pdf/renderer"],
+  outputFileTracingIncludes: { "/api/pjesma/tekst": ["./src/assets/fonts/**"] },
   turbopack: {
     root: process.cwd(),
     rules: {

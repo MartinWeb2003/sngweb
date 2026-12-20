@@ -1,15 +1,41 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Check, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, FileText, ShieldCheck } from "lucide-react";
 import { formatPrice } from "@/config/site";
 import type { Package, PackageId } from "@/config/packages";
 import { track } from "@/lib/analytics";
 
-/** Package choice under the preview; the pay button opens checkout for the chosen one (/plati?…&p=). */
-export function OfferPicker({ offers, initial, payBase, note }: { offers: Package[]; initial: PackageId; payBase: string; note: string }) {
+interface PdfAddon {
+  price: number;
+  name: string;
+  short: string;
+  includedIn: PackageId[];
+}
+
+/**
+ * Package choice under the preview, plus the lyrics PDF add-on; the pay button opens checkout for the choice
+ * (/plati?…&p=…&pdf=1). The server sets the price again, this only shows it.
+ */
+export function OfferPicker({
+  offers,
+  initial,
+  payBase,
+  note,
+  pdf,
+}: {
+  offers: Package[];
+  initial: PackageId;
+  payBase: string;
+  note: string;
+  pdf?: PdfAddon | null;
+}) {
   const [sel, setSel] = useState<PackageId>(offers.some((o) => o.id === initial) ? initial : offers[0].id);
+  const [pdfOn, setPdfOn] = useState(false);
   const pkg = offers.find((o) => o.id === sel) ?? offers[0];
+  const pdfIncluded = !!pdf && pdf.includedIn.includes(pkg.id);
+  const addPdf = !!pdf && pdfOn && !pdfIncluded;
+  const total = pkg.price + (addPdf ? pdf.price : 0);
 
   return (
     <div>
@@ -65,12 +91,34 @@ export function OfferPicker({ offers, initial, payBase, note }: { offers: Packag
           ))}
         </ul>
       )}
+      {pdf && (
+        <label
+          className={`mt-3 flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed p-4 transition-colors ${
+            addPdf || pdfIncluded ? "border-coral bg-coral/5" : "border-line bg-white hover:border-ink/25"
+          } ${pdfIncluded ? "cursor-default" : ""}`}
+        >
+          <input
+            type="checkbox"
+            className="size-5 shrink-0 accent-coral"
+            checked={addPdf || pdfIncluded}
+            disabled={pdfIncluded}
+            onChange={(e) => setPdfOn(e.target.checked)}
+          />
+          <FileText className="size-6 shrink-0 text-coral" aria-hidden="true" />
+          <span className="flex-1">
+            <b className="block font-display text-base">{pdf.name}</b>
+            <span className="text-xs text-ink-soft">{pdf.short}</span>
+          </span>
+          <b className="font-display text-lg">{pdfIncluded ? "uključeno" : `+${formatPrice(pdf.price)}`}</b>
+        </label>
+      )}
       <a
-        href={`${payBase}&p=${pkg.id}`}
-        onClick={() => track("preview_buy", { paket: pkg.id })}
+        href={`${payBase}&p=${pkg.id}${addPdf ? "&pdf=1" : ""}`}
+        onClick={() => track("preview_buy", { paket: pkg.id, ...(addPdf && { pdf: "da" }) })}
         className="mt-5 flex min-h-14 w-full animate-glow items-center justify-center gap-2 rounded-full bg-coral px-6 text-lg font-semibold text-white hover:bg-coral-dark"
       >
-        Uzmi {pkg.name.toLowerCase()} za {formatPrice(pkg.price)} <ArrowRight className="size-5" />
+        Uzmi {pkg.cta}
+        {addPdf ? " + tekst" : ""} za {formatPrice(total)} <ArrowRight className="size-5" />
       </a>
       <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs text-ink-soft">
         <ShieldCheck className="size-4 shrink-0 text-emerald-600" /> Kartica, Apple Pay ili Google Pay · {note}

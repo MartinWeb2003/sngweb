@@ -7,7 +7,7 @@ import { HowItWorks } from "@/components/HowItWorks";
 import { Pricing } from "@/components/Pricing";
 import { OrderWizard } from "@/components/OrderWizard";
 import { OrderGuide } from "@/components/OrderGuide";
-import { siteConfig } from "@/config/site";
+import { showPrices, siteConfig } from "@/config/site";
 import { CtaSection } from "@/components/CtaSection";
 import { Faq } from "@/components/Faq";
 import { Guarantee } from "@/components/Guarantee";
@@ -21,7 +21,7 @@ export default function HomePage() {
         <Hero />
         <ProductShowcase />
         <HowItWorks />
-        <Pricing />
+        {showPrices() && <Pricing />}
         <Testimonials />
         {siteConfig.orderMode === "form" ? <OrderWizard checkout={paymentProvider()} /> : <OrderGuide />}
         <Guarantee />

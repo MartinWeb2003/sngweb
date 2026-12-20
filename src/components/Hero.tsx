@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ArrowRight, Check, LayoutGrid } from "lucide-react";
-import { siteConfig } from "@/config/site";
+import { showPrices, siteConfig } from "@/config/site";
 import { HeroVisual } from "./HeroVisual";
 import { FromPrice } from "./Price";
 import { SaleCard } from "./SaleCard";
@@ -27,11 +27,16 @@ export function Hero({
   subtitle = (
     <>
       Napisanu samo za njih, s njihovim imenom i vašim internim forama, uz animirani video za WhatsApp. Prvo je{" "}
-      <b className="text-ink">poslušaj besplatno</b>, platiš tek ako ti se svidi. Već od{" "}
-      <b className="text-ink">
-        <FromPrice />
-      </b>
-      .
+      <b className="text-ink">poslušaj besplatno</b>, platiš tek ako ti se svidi.
+      {showPrices() && (
+        <>
+          {" "}Već od{" "}
+          <b className="text-ink">
+            <FromPrice />
+          </b>
+          .
+        </>
+      )}
     </>
   ),
   poster = "/samples/hero-ivan.webp",
@@ -55,7 +60,7 @@ export function Hero({
           </h1>
           <p className="mt-8 max-w-xl animate-rise text-lg [animation-delay:150ms] leading-relaxed text-ink-soft text-pretty">{subtitle}</p>
 
-          <SaleCard className="mt-8 animate-rise [animation-delay:250ms]" />
+          {showPrices() && <SaleCard className="mt-8 animate-rise [animation-delay:250ms]" />}
 
           <div className="mt-8 flex animate-rise flex-col gap-3 [animation-delay:300ms] sm:flex-row">
             <a

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { HeartHandshake, MessageCircle } from "lucide-react";
 import { siteConfig } from "@/config/site";
-import { DEFAULT_PACKAGE, packageOfRow, previewOffers } from "@/config/packages";
+import { DEFAULT_PACKAGE, LYRICS_PDF, packageOfRow, previewOffers } from "@/config/packages";
 import { Logo } from "@/components/Logo";
 import { dbEnabled, getOrder } from "@/lib/db";
 import { verifyPay } from "@/lib/sign";
@@ -116,6 +116,7 @@ export default async function PreviewPage({ searchParams }: PageProps<"/pregled"
               initial={packageOfRow(row)?.id ?? DEFAULT_PACKAGE}
               payBase={payBase}
               note={auto ? "pjesma stiže par minuta nakon plaćanja" : `pjesma stiže ${delivery}`}
+              pdf={gen?.preview_lyrics ? LYRICS_PDF : null}
             />
           </section>
         )}

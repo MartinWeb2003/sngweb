@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { formatPrice, musicStyles, siteConfig } from "@/config/site";
+import { formatPrice, musicStyles, showPrices, siteConfig } from "@/config/site";
 import { availablePackages } from "@/config/packages";
 import { JsonLd } from "./JsonLd";
 
@@ -10,7 +10,7 @@ const getFaqs = () => {
   const list = availablePackages()
     .map((pk) => `${pk.name} ${formatPrice(pk.price)}`)
     .join(", ");
-  const prices = `Paketi: ${list}. Sve je uključeno u cijenu, bez dodataka.`;
+  const prices = showPrices() ? `Paketi: ${list}. Sve je uključeno u cijenu, bez dodataka.` : "";
   const pv = siteConfig.preview;
   const g = siteConfig.guarantee;
   const previewFaqs =

@@ -1,10 +1,11 @@
 import "server-only";
 import { siteConfig } from "@/config/site";
+import { hasLyricsPdf } from "@/config/packages";
 import { getOrder, keepFile, patchOrder, type GenState, type OrderRow } from "./db";
 import { genFailedOwnerEmail, songOwnerEmail, songReadyEmail } from "./email";
 import { cancelMails, ownerAddress, sendMail } from "./mail";
 import { sendPreviewMails } from "./preview-mail";
-import { signPay } from "./sign";
+import { lyricsPdfUrl, signPay } from "./sign";
 import { genEnabled, newSeed, submitFull, submitPreview, taskResult, writeLyrics } from "./songgen";
 
 /**
@@ -152,9 +153,10 @@ export async function advanceFull(row: OrderRow): Promise<SongState> {
   if (!url) return fail("spremanje pjesme nije uspjelo (pokreni supabase/008_preview.sql)");
   const won = await saveGen(row, { ...gen, full: { ...task, status: "done" } }, { song_url: url, song_sent_at: now() }, "song_url=is.null");
   if (!won) return { stage: "gotovo", url: (await getOrder(row.id))?.song_url ?? url };
+  const pdfUrl = hasLyricsPdf(won) ? lyricsPdfUrl(won.id) : undefined;
   await Promise.all([
-    sendMail({ to: won.customer_email, replyTo: ownerAddress(), ...songReadyEmail(won, url, gen.title) }),
-    sendMail({ to: ownerAddress(), replyTo: won.customer_email, ...songOwnerEmail(won, url) }),
+    sendMail({ to: won.customer_email, replyTo: ownerAddress(), ...songReadyEmail(won, url, gen.title, pdfUrl) }),
+    sendMail({ to: ownerAddress(), replyTo: won.customer_email, ...songOwnerEmail(won, url, pdfUrl) }),
   ]);
   return { stage: "gotovo", url };
 }

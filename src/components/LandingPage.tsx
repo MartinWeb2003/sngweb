@@ -9,7 +9,7 @@ import { ProductShowcase } from "./ProductShowcase";
 import { HowItWorks } from "./HowItWorks";
 import { OrderWizard } from "./OrderWizard";
 import { OrderGuide } from "./OrderGuide";
-import { siteConfig } from "@/config/site";
+import { showPrices, siteConfig } from "@/config/site";
 import { CtaSection } from "./CtaSection";
 import { Faq } from "./Faq";
 import { Guarantee } from "./Guarantee";
@@ -57,7 +57,7 @@ export function LandingPage({ slug }: { slug: string }) {
 
         <ProductShowcase highlight={l.product} />
         <HowItWorks />
-        <Pricing />
+        {showPrices() && <Pricing />}
         <Testimonials />
         {siteConfig.orderMode === "form" ? (
           <OrderWizard

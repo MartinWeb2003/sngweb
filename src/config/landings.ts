@@ -27,7 +27,7 @@ export const landings: Landing[] = [
     navLabel: "Pjesma za rođendan",
     metaTitle: "Poklon za rođendan: personalizirana rođendanska pjesma i video čestitka",
     metaDescription:
-      "Originalan poklon za rođendan: pjesma s imenom slavljenika, godinama i internim forama, uz animiranu video čestitku za WhatsApp. Već od 7 €, isporuka i isti dan.",
+      "Originalan poklon za rođendan: pjesma s imenom slavljenika, godinama i internim forama, uz animiranu video čestitku za WhatsApp. Poslušaj je besplatno prije plaćanja, isporuka i isti dan.",
     keywords: ["poklon za rođendan", "originalan poklon za rođendan", "poklon pjesma za rođendan", "rođendanska pjesma s imenom"],
     h1: "Rođendanska pjesma s njegovim imenom i vašim forama",
     h1Highlight: "njegovim imenom",
@@ -45,7 +45,7 @@ export const landings: Landing[] = [
     navLabel: "Animirane video pozivnice",
     metaTitle: "Animirana video pozivnica s pjesmom: rođendan, krštenje, vjenčanje",
     metaDescription:
-      "Animirana video pozivnica s originalnom pjesmom i tekstom na ekranu. Za rođendan, krštenje, vjenčanje ili pitalicu za kumstvo. Šalješ je na WhatsApp i Viber. 10 €.",
+      "Animirana video pozivnica s originalnom pjesmom i tekstom na ekranu. Za rođendan, krštenje, vjenčanje ili pitalicu za kumstvo. Šalješ je na WhatsApp i Viber. Poslušaj je besplatno prije plaćanja.",
     keywords: ["animirana video pozivnica", "video pozivnica za rođendan", "pozivnica za krštenje video", "video pozivnica za vjenčanje"],
     h1: "Animirana video pozivnica koju gosti zapravo pogledaju",
     h1Highlight: "zapravo pogledaju",
@@ -63,7 +63,7 @@ export const landings: Landing[] = [
     navLabel: "Video pozivnica za krštenje",
     metaTitle: "Video pozivnica za krštenje s pjesmom",
     metaDescription:
-      "Nježna animirana video pozivnica za krštenje s pjesmom i imenom djeteta. Datum, crkva i proslava na ekranu, spremno za WhatsApp i Viber. 10 €.",
+      "Nježna animirana video pozivnica za krštenje s pjesmom i imenom djeteta. Datum, crkva i proslava na ekranu, spremno za WhatsApp i Viber. Poslušaj besplatno prije plaćanja.",
     keywords: ["pozivnica za krštenje video", "video pozivnica krštenje", "pozivnica za krštenje", "pjesma za krštenje"],
     h1: "Video pozivnica za krštenje s pjesmom za vaše malo sunce",
     h1Highlight: "vaše malo sunce",
@@ -81,7 +81,7 @@ export const landings: Landing[] = [
     navLabel: "Pitalica za kumstvo",
     metaTitle: "Pitalica za kumstvo: pjesma i video kojim pitaš kuma ili kumu",
     metaDescription:
-      "Originalna pitalica za kumstvo: pjesma i animirani video kojim pitaš \"Hoćeš li nam biti kum/kuma?\". S vašim imenima i uspomenama, spremno za WhatsApp. 15 €.",
+      "Originalna pitalica za kumstvo: pjesma i animirani video kojim pitaš \"Hoćeš li nam biti kum/kuma?\". S vašim imenima i uspomenama, spremno za WhatsApp. Poslušaj besplatno prije plaćanja.",
     keywords: ["pitalica za kumstvo", "kako pitati kuma", "hoćeš li mi biti kuma", "pitalica za kumu"],
     h1: "Pitaj kuma ili kumu pjesmom koju neće moći odbiti",
     h1Highlight: "neće moći odbiti",

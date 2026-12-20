@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans, Syne } from "next/font/google";
-import { formatPrice, siteConfig } from "@/config/site";
+import { formatPrice, showPrices, siteConfig } from "@/config/site";
 import { availablePackages, fromPrice } from "@/config/packages";
 import { PendingOrderBar } from "@/components/PendingOrderBar";
 import { SaleBanner } from "@/components/SaleBanner";
@@ -21,7 +21,7 @@ const syne = Syne({ variable: "--font-syne", subsets: ["latin", "latin-ext"], we
 export const revalidate = 600;
 
 const title = "Personalizirana pjesma po narudžbi i animirana video čestitka | moja pjesma";
-const description = `Pjesma kao poklon, napisana samo za njih: imena, uspomene i interne fore u originalnoj pjesmi već od ${formatPrice(fromPrice())}. Uz to animirana video čestitka ili pozivnica spremna za WhatsApp i Viber.`;
+const description = `Pjesma kao poklon, napisana samo za njih: imena, uspomene i interne fore u originalnoj pjesmi${showPrices() ? ` već od ${formatPrice(fromPrice())}` : ", a prvih 30 sekundi poslušaš besplatno"}. Uz to animirana video čestitka ili pozivnica spremna za WhatsApp i Viber.`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.siteUrl),
@@ -76,7 +76,7 @@ const organizationLd = {
       provider: { "@id": `${siteConfig.siteUrl}/#org` },
       areaServed: { "@type": "Country", name: "Hrvatska" },
       availableLanguage: "hr",
-      offers: availablePackages().map((pk) => ({ "@type": "Offer", name: pk.name, price: pk.price, priceCurrency: "EUR" })),
+      ...(showPrices() && { offers: availablePackages().map((pk) => ({ "@type": "Offer", name: pk.name, price: pk.price, priceCurrency: "EUR" })) }),
     },
   ],
 };

@@ -76,6 +76,11 @@ export const siteConfig = {
     fullSeconds: { mini: 60, default: 150 } as Record<string, number>,
     /** How long the automatic preview takes, shown in the form and on the waiting screen. */
     eta: "za minutu-dvije",
+    /**
+     * Prices are revealed only on the buyer's own preview page, after they hear their song. The rest of the site,
+     * meta descriptions and the share image say "poslušaj besplatno" instead.
+     */
+    hidePrices: true as boolean,
     /** Manual fallback: when we make previews by hand. */
     manualEta: "za nekoliko sati",
     hours: "svaki dan od 8 do 22 h",
@@ -165,3 +170,7 @@ export const revolutPayUrl = (orderId: string) => {
 export const formatPrice = (n: number) =>
   `${Number.isInteger(n) ? n : n.toFixed(2).replace(".", ",")}\u00a0${siteConfig.pricing.currency}`;
 
+
+/** False while prices are kept for the preview page only (see preview.hidePrices). */
+export const showPrices = () =>
+  !(siteConfig.orderMode === "form" && siteConfig.preview.enabled && siteConfig.preview.auto && siteConfig.preview.hidePrices);

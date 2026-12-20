@@ -79,6 +79,8 @@ export interface GenState {
   mini_rest_lyrics?: string;
   preview?: GenTask;
   full?: GenTask;
+  /** Bought the lyrics PDF add-on (config/packages LYRICS_PDF). */
+  pdf?: boolean;
   error?: string;
 }
 

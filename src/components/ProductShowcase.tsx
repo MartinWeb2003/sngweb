@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { FromPrice } from "./Price";
+import { showPrices } from "@/config/site";
 import { products, type Product, type ProductIcon, type ProductId } from "@/config/products";
 import { preselect } from "@/lib/preselect";
 
@@ -55,9 +56,11 @@ export function ProductShowcase({
             <h2 className="font-display text-4xl font-extrabold tracking-tight text-balance sm:text-5xl">{title}</h2>
             <p className="mt-4 text-lg leading-relaxed text-white/70">{intro}</p>
           </div>
-          <p className="shrink-0 text-white/60">
-            Sve od <span className="font-display text-2xl font-extrabold text-white"><FromPrice /></span>
-          </p>
+          {showPrices() && (
+            <p className="shrink-0 text-white/60">
+              Sve od <span className="font-display text-2xl font-extrabold text-white"><FromPrice /></span>
+            </p>
+          )}
         </div>
 
         <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

@@ -1,8 +1,8 @@
 import { formatPrice, paymentNote, recipientLine, revolutPayUrl, siteConfig } from "@/config/site";
-import { cleanStory, DEFAULT_PACKAGE, fromPrice, packageLabel, packageOfRow } from "@/config/packages";
+import { cleanStory, DEFAULT_PACKAGE, fromPrice, hasLyricsPdf, packageLabel, packageOfRow } from "@/config/packages";
 import type { OrderLine, OrderPayload } from "@/types/order";
 import type { OrderRow } from "./db";
-import { confirmEnabled, payLinkUrl } from "./sign";
+import { confirmEnabled, lyricsPdfUrl, payLinkUrl } from "./sign";
 import { checkoutMethods, onlineCheckout } from "./checkout";
 import { formatDateHr, orDefault } from "./order";
 
@@ -358,30 +358,33 @@ ${r.video ? `<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Animirani
 }
 
 /** The finished full song, sent automatically after payment. */
-export function songReadyEmail(r: OrderRow, songUrl: string, title?: string) {
+export function songReadyEmail(r: OrderRow, songUrl: string, title?: string, pdfUrl?: string) {
   const eta = r.express ? siteConfig.delivery.express : `za ${siteConfig.delivery.standard}`;
   const subject = `🎵 Gotovo: pjesma za ${r.recipient_name}`;
   const html = shell(
     title ? `„${esc(title)}“` : "Tvoja pjesma je gotova",
     `<p style="font-size:15px;line-height:1.6;margin:0 0 16px">Evo cijele pjesme za <b>${esc(r.recipient_name)}</b>. Poslušaj je ili je spremi na mobitel i pošalji dalje.</p>
 ${button(songUrl, "▶ Poslušaj i preuzmi MP3")}
+${pdfUrl ? `<p style="font-size:15px;line-height:1.6;margin:16px 0 10px">Tekst pjesme je složen za ispis: otvori ga i isprintaj na A4, za uokviriti ili priložiti uz poklon.</p>
+${button(pdfUrl, "📄 Tekst pjesme (PDF)", "#1b1512")}` : ""}
 ${r.video ? `<p style="font-size:15px;line-height:1.6;margin:16px 0 14px">Animirani video za WhatsApp i Viber stiže ${esc(eta)}, na ovaj e-mail.</p>` : ""}
 <p style="font-size:14px;line-height:1.55;margin:16px 0 14px">Krivo ime ili bi nešto promijenio/la? Odgovori na ovaj mail i ispravit ćemo. ${esc(gu.title)} (javi se unutar ${gu.days} dana).</p>
 <p style="font-size:13px;color:#7a6a5f;margin-top:12px">Broj narudžbe: #${esc(r.id)}</p>
 <p style="font-size:14px;margin-top:16px">Pozdrav,<br>${esc(siteConfig.brandName)}</p>`,
   );
-  const text = `Pjesma za ${r.recipient_name} je gotova: ${songUrl}${r.video ? ` Video stiže ${eta}.` : ""} Nešto bi promijenio/la? Odgovori na ovaj mail.`;
+  const text = `Pjesma za ${r.recipient_name} je gotova: ${songUrl}${pdfUrl ? ` Tekst pjesme (PDF): ${pdfUrl}` : ""}${r.video ? ` Video stiže ${eta}.` : ""} Nešto bi promijenio/la? Odgovori na ovaj mail.`;
   return { subject, html, text };
 }
 
 /** To the owner when the automatic song went out (the video, if any, is still to make). */
-export function songOwnerEmail(r: OrderRow, songUrl: string) {
+export function songOwnerEmail(r: OrderRow, songUrl: string, pdfUrl?: string) {
   const order = rowToOrder(r);
-  const subject = `Pjesma poslana automatski #${r.id}: ${order.recipientName}${r.video ? " | NAPRAVI VIDEO" : ""}`;
+  const subject = `Pjesma poslana automatski #${r.id}: ${order.recipientName}${r.video ? " | NAPRAVI VIDEO" : " | sve gotovo"}`;
   const html = shell(
     `Pjesma #${esc(r.id)} je poslana kupcu`,
-    `<p style="font-size:14px;line-height:1.55">Cijela pjesma je automatski napravljena i poslana na ${esc(r.customer_email)}.${r.video ? " <b>Još treba napraviti video.</b>" : ""}</p>
+    `<p style="font-size:14px;line-height:1.55">Cijela pjesma je automatski napravljena i poslana na ${esc(r.customer_email)}.${r.video ? " <b>Još treba napraviti video.</b>" : " Narudžba je gotova, ništa ne trebaš raditi."}</p>
 ${button(songUrl, "Poslušaj pjesmu", "#1b1512")}
+${pdfUrl ? `<p style="font-size:14px">Kupac je dobio i tekst pjesme: <a href="${esc(pdfUrl)}">PDF</a>.</p>` : ""}
 ${r.gen?.preview_lyrics ? `<pre style="font-size:13px;white-space:pre-wrap;background:#f7f2ea;padding:12px;border-radius:10px">${esc(`${r.gen.preview_lyrics}\n\n${r.gen.rest_lyrics ?? ""}`)}</pre>` : ""}
 ${briefHtml(order, [{ label: packageLabel(r), price: Number(r.total_eur) }], Number(r.total_eur))}`,
   );
@@ -396,7 +399,7 @@ export function genFailedOwnerEmail(r: OrderRow, what: "pregled" | "pjesma", rea
   const subject = `${paid ? "NAPRAVI PJESMU (plaćeno)" : "NAPRAVI PREGLED"} #${r.id}: automatika nije uspjela`;
   const banner = `<div style="border:2px solid #f2b33d;background:#fff8e6;border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:14px;line-height:1.55">
 <div style="font-weight:700;margin-bottom:4px">Automatski ${what} nije uspio${what === "pjesma" ? "la" : ""}: ${esc(reason.slice(0, 200))}</div>
-${paid ? "Kupac je platio i čeka pjesmu. Napravi je ručno i pošalji mu je mailom." : `Kupac sada vidi poruku da pregled stiže ${esc(pv.manualEta)}. Napravi ga i pošalji iz admina (Pošalji pregled).`}
+${paid ? `Kupac je platio i čeka pjesmu. Napravi je ručno i pošalji mu je mailom.${hasLyricsPdf(r) && r.gen?.preview_lyrics ? ` Platio je i tekst pjesme: pošalji mu i ovaj link na PDF: <a href="${esc(lyricsPdfUrl(r.id))}">${esc(lyricsPdfUrl(r.id))}</a>` : ""}` : `Kupac sada vidi poruku da pregled stiže ${esc(pv.manualEta)}. Napravi ga i pošalji iz admina (Pošalji pregled).`}
 ${button(`${siteConfig.siteUrl}/admin`, "Otvori admin", "#1b1512")}
 </div>`;
   const lyr = r.gen?.preview_lyrics ? `<pre style="font-size:13px;white-space:pre-wrap;background:#f7f2ea;padding:12px;border-radius:10px">${esc(`${r.gen.preview_lyrics}\n\n${r.gen.rest_lyrics ?? ""}`)}</pre>` : "";

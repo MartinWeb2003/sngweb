@@ -44,6 +44,12 @@ export function verifyPay(orderId: string, token: string) {
 }
 
 /** Lasting pay link for e-mails and the "čeka uplatu" bar: opens a fresh Stripe Checkout every time. */
+/** The lyrics PDF of a paid order (/api/pjesma/tekst), signed with the pay token. */
+export function lyricsPdfUrl(orderId: string) {
+  const id = dbId(orderId);
+  return `${siteConfig.siteUrl}/api/pjesma/tekst?id=${encodeURIComponent(id)}&t=${signPay(id)}`;
+}
+
 export function payLinkUrl(orderId: string) {
   const id = dbId(orderId);
   return `${siteConfig.siteUrl}/plati?id=${encodeURIComponent(id)}&t=${signPay(id)}`;

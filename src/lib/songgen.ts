@@ -54,13 +54,13 @@ const LYRICS_SCHEMA = {
     style: {
       type: "string",
       description:
-        "Music prompt in English for ACE-Step (max 400 characters): genre, instruments, lead vocal gender, mood, 'clear Croatian diction'.",
+        "Music prompt in English for ACE-Step (max 300 characters): genre, instruments, lead vocal gender and timbre, mood. Singing-style tags are added automatically.",
     },
-    bpm: { type: "integer", description: "Tempo, 70 to 150." },
+    bpm: { type: "integer", description: "Tempo, 72 to 126. Moderate tempos give the singer room to breathe." },
     key: { type: "string", description: "Key like 'D minor' or 'G major'." },
     preview_lyrics: {
       type: "string",
-      description: "'[intro]' then '[chorus]' with 6 to 8 short lines; the name is sung in the first chorus line.",
+      description: "'[intro]' then '[chorus]' with 4 to 6 short lines (6 to 9 syllables each); the name is sung in the first chorus line.",
     },
     rest_lyrics: {
       type: "string",
@@ -77,13 +77,54 @@ const SYSTEM = `Pišeš tekstove personaliziranih pjesama na hrvatskom za "moja 
 Pravila:
 - Pjesma POČINJE refrenom: kratki [intro] (bez teksta), zatim [chorus] u kojem se ime pjeva već u prvom stihu. Taj početak je besplatni pregled od ${siteConfig.preview.seconds} sekundi, pa mora odmah zvučati osobno i zarazno.
 - Koristi stvarne sitnice iz priče kupca (nadimke, fore, navike, mjesta, imena). Ništa ne izmišljaj o osobi što bi moglo biti netočno; općenite slike su u redu.
-- Prirodan hrvatski, kao da su pisali ljudi: kratki stihovi (6 do 10 slogova), jasne rime ili asonance, bez kitnjastih fraza i bez engleskih riječi osim ako ih kupac koristi. Ne koristi crtice (– ili —) ni emoji.
+- Prirodan hrvatski, kao da su pisali ljudi: jasne rime ili asonance, bez kitnjastih fraza i bez engleskih riječi osim ako ih kupac koristi. Ne koristi crtice (– ili —) ni emoji.
+- PJEVLJIVOST JE NAJVAŽNIJA, jer model inače žuri i guta riječi:
+  - Svaki stih ima 6 do 9 slogova, nikad više od 10. Stihovi koji se rimuju imaju isti broj slogova.
+  - Refren ima 4 do 6 stihova (najviše 44 sloga ukupno), strofe 4 stiha. Manje riječi, više prostora za dah.
+  - Jedan stih je jedna misao koja se otpjeva u jednom dahu. Kraj stiha je prirodna pauza.
+  - Izbjegavaj gomilanje suglasnika i duge složenice; brojeve piši slovima.
+  - IME MORA BITI JASNO ČUJNO: stavi ga na POČETAK stiha, odvojeno zarezom ("Ana, sretan ti rođendan"), nikad odmah iza riječi koja završava istim ili sličnim glasom ("rođendan Ana" se stopi u jednu riječ).
 - Ime piši točno kako ga je kupac napisao. Ako je dijalekt jasan iz priče (npr. Dalmacija, ikavica), smiješ ga lagano koristiti.
 - Ako je to video pozivnica, refren poziva goste na proslavu i spominje slavljenika; datum, sat i mjesto iz priče pjevaj u strofama.
 - Ton prati prigodu: veselo za rođendan, nježno za obljetnicu, toplo i dirljivo za roditelje i bake, smiješno ako kupac piše fore.
 - Oznake sekcija na engleskom u uglatim zagradama: [intro], [verse], [chorus], [bridge], [outro]. Bez ikakvih drugih napomena u tekstu.
-- Cijeli tekst (preview_lyrics + rest_lyrics) najviše 1600 znakova, za pjesmu od oko 2:30.
-- style piši na engleskom, za glazbeni model: žanr, instrumenti, spol glavnog vokala, raspoloženje, i uvijek "clear Croatian diction". Bez imena stvarnih izvođača.`;
+- Cijeli tekst (preview_lyrics + rest_lyrics) najviše 1200 znakova, za pjesmu od oko 2:30.
+- style piši na engleskom, za glazbeni model: žanr, instrumenti, spol i boja glavnog vokala, raspoloženje. Bez imena stvarnih izvođača.`;
+
+/** Croatian syllables ≈ vowels, plus syllabic r (prst, vrt, trčati). */
+export function syllables(line: string) {
+  const w = line.toLowerCase().replace(/[^a-zčćšžđ ]/g, " ");
+  const vowels = (w.match(/[aeiou]/g) ?? []).length;
+  const syllabicR = (w.match(/(^|[^aeiou])r(?=[^aeiou ]|$)/g) ?? []).length;
+  return vowels + syllabicR;
+}
+
+const lyricLines = (text: string) =>
+  text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("["));
+
+/** What makes lyrics too dense to sing cleanly, as feedback for one rewrite (empty when fine). */
+export function densityProblems(preview: string, rest: string) {
+  const out: string[] = [];
+  const chorus = lyricLines(preview);
+  const total = chorus.reduce((a, l) => a + syllables(l), 0);
+  if (chorus.length > 6) out.push(`Refren u preview_lyrics ima ${chorus.length} stihova, smije najviše 6.`);
+  if (total > 48) out.push(`Refren ima ${total} slogova, smije najviše 44.`);
+  const long = [...chorus, ...lyricLines(rest)].filter((l) => syllables(l) > 10);
+  if (long.length) out.push(`Ovi stihovi imaju više od 10 slogova, skrati ih: ${long.slice(0, 6).map((l) => `"${l}"`).join(", ")}.`);
+  return out;
+}
+
+/**
+ * Added to every music prompt: how the vocal should be performed, so it sounds sung by a person
+ * rather than read out, and every lyric line gets its own breath.
+ */
+const VOCAL_STYLE =
+  "natural human vocal phrasing, relaxed unhurried delivery, breaths and short pauses between lines, every word sung clearly, expressive dynamics, warm emotional performance, clear Croatian diction";
+const NEGATIVE =
+  "rushed vocals, skipped words, mumbled lyrics, slurred words, robotic voice, heavy autotune, monotone flat delivery, spoken word, rap, distorted vocals";
 
 function brief(row: OrderRow) {
   const pkg = packageOfRow(row);
@@ -104,32 +145,49 @@ let anthropic: Anthropic | null = null;
 /** One Claude call: title, music prompt and lyrics split into preview / rest. */
 export async function writeLyrics(row: OrderRow) {
   anthropic ??= new Anthropic();
-  const res = await anthropic.beta.messages.create({
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: brief(row) }];
+  let out = await ask(messages);
+  // Too dense to sing cleanly: one rewrite with the exact problems (rare, costs one more call).
+  const problems = densityProblems(out.parsed.preview_lyrics ?? "", out.parsed.rest_lyrics ?? "");
+  if (problems.length) {
+    messages.push({ role: "assistant", content: out.raw }, { role: "user", content: `Tekst je pregust za pjevanje. Ispravi:\n- ${problems.join("\n- ")}\nVrati cijeli JSON ponovno.` });
+    out = await ask(messages).catch(() => out);
+  }
+  return clean(out.parsed);
+}
+
+async function ask(messages: Anthropic.Beta.BetaMessageParam[]) {
+  const res = await anthropic!.beta.messages.create({
     model: "claude-opus-5-5",
     max_tokens: 8000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "medium", format: { type: "json_schema", schema: LYRICS_SCHEMA } },
     system: SYSTEM,
-    messages: [{ role: "user", content: brief(row) }],
+    messages,
   });
   if (res.stop_reason === "refusal") throw new Error("lyrics refused");
   if (res.stop_reason === "max_tokens") throw new Error("lyrics cut off");
-  const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-  const out = JSON.parse(text) as {
-    title: string;
-    style: string;
-    bpm: number;
-    key: string;
-    preview_lyrics: string;
-    rest_lyrics: string;
-    mini_rest_lyrics: string;
-  };
+  const raw = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+  return { raw, parsed: JSON.parse(raw) as Lyrics };
+}
+
+interface Lyrics {
+  title: string;
+  style: string;
+  bpm: number;
+  key: string;
+  preview_lyrics: string;
+  rest_lyrics: string;
+  mini_rest_lyrics: string;
+}
+
+function clean(out: Lyrics) {
   if (!out.preview_lyrics?.trim() || !out.rest_lyrics?.trim()) throw new Error("empty lyrics");
   return {
     title: out.title.trim().slice(0, 120),
     style: out.style.trim().slice(0, 600),
-    bpm: Math.min(150, Math.max(70, Math.round(out.bpm) || 110)),
+    bpm: Math.min(126, Math.max(72, Math.round(out.bpm) || 100)),
     key: /^[A-G][#b]? (major|minor)$/i.test(out.key.trim()) ? out.key.trim() : "",
     preview_lyrics: out.preview_lyrics.trim(),
     rest_lyrics: out.rest_lyrics.trim(),
@@ -163,7 +221,8 @@ const base = (uuid: string, webhookURL: string, gen: GenState) => ({
   taskType: "audioInference",
   taskUUID: uuid,
   model: MODEL(),
-  positivePrompt: gen.style || "Upbeat Croatian pop, clear Croatian diction",
+  positivePrompt: `${gen.style || "Warm Croatian pop"}, ${VOCAL_STYLE}`,
+  negativePrompt: NEGATIVE,
   seed: gen.seed,
   outputType: "URL",
   outputFormat: "MP3",
@@ -204,7 +263,8 @@ export const fullSeconds = (row: OrderRow) => {
 export async function submitFull(row: OrderRow, gen: GenState, webhookURL: string) {
   const uuid = crypto.randomUUID();
   const mini = packageOfRow(row)?.id === "mini";
-  const lyrics = `${gen.preview_lyrics}\n\n${mini ? gen.mini_rest_lyrics || gen.rest_lyrics : gen.rest_lyrics}`;
+  // A short instrumental bar at the join, so the first new line is not sung over the seam (it got swallowed there).
+  const lyrics = `${gen.preview_lyrics}\n\n[instrumental]\n\n${mini ? gen.mini_rest_lyrics || gen.rest_lyrics : gen.rest_lyrics}`;
   const keep = Math.max(10, siteConfig.preview.seconds - 2);
   const { errors } = await runware([
     {
