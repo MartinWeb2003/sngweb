@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Check, FileText, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, FileText, ShieldCheck } from "lucide-react";
 import { formatPrice } from "@/config/site";
 import type { Package, PackageId } from "@/config/packages";
 import { track } from "@/lib/analytics";
+import { InAppHint } from "./InAppHint";
 
 interface PdfAddon {
   price: number;
@@ -15,7 +16,8 @@ interface PdfAddon {
 
 /**
  * Package choice under the preview, plus the lyrics PDF add-on; the pay button opens checkout for the choice
- * (/plati?…&p=…&pdf=1). The server sets the price again, this only shows it.
+ * (/plati?…&p=…&pdf=1). The server sets the price again, this only shows it. Only the `main` packages show at
+ * first (fewer choices on a phone); the rest and the PDF sit behind "Više opcija".
  */
 export function OfferPicker({
   offers,
@@ -24,6 +26,7 @@ export function OfferPicker({
   note,
   pdf,
   sale,
+  main,
 }: {
   offers: Package[];
   initial: PackageId;
@@ -32,6 +35,8 @@ export function OfferPicker({
   pdf?: PdfAddon | null;
   /** Holiday sale label while it runs: struck-through prices and a strip above the packages. */
   sale?: { name: string; endsLabel: string } | null;
+  /** Packages shown before "Više opcija" (all when missing). */
+  main?: PackageId[];
 }) {
   const [sel, setSel] = useState<PackageId>(offers.some((o) => o.id === initial) ? initial : offers[0].id);
   const [pdfOn, setPdfOn] = useState(false);
@@ -39,6 +44,10 @@ export function OfferPicker({
   const pdfIncluded = !!pdf && pdf.includedIn.includes(pkg.id);
   const addPdf = !!pdf && pdfOn && !pdfIncluded;
   const total = pkg.price + (addPdf ? pdf.price : 0);
+  const extra = main ? offers.filter((o) => !main.includes(o.id)) : [];
+  const [more, setMore] = useState(extra.some((o) => o.id === sel));
+  const shown = more ? offers : offers.filter((o) => !extra.includes(o));
+  const hasMore = extra.length > 0 || !!pdf;
 
   return (
     <div>
@@ -52,7 +61,7 @@ export function OfferPicker({
       )}
       {offers.length > 1 && (
         <div role="radiogroup" aria-label="Paket" className="grid gap-2.5">
-          {offers.map((o) => {
+          {shown.map((o) => {
             const on = o.id === sel;
             return (
               <button
@@ -107,7 +116,17 @@ export function OfferPicker({
           ))}
         </ul>
       )}
-      {pdf && (
+      {hasMore && !more && (
+        <button
+          type="button"
+          onClick={() => setMore(true)}
+          className="mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink"
+        >
+          Više opcija{extra.length ? `: ${extra.map((o) => o.name.toLowerCase()).join(", ")}` : ""}
+          {pdf ? `${extra.length ? "," : ":"} tekst za ispis` : ""} <ChevronDown className="size-4" aria-hidden="true" />
+        </button>
+      )}
+      {pdf && (more || !hasMore) && (
         <label
           className={`mt-3 flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed p-4 transition-colors ${
             addPdf || pdfIncluded ? "border-coral bg-coral/5" : "border-line bg-white hover:border-ink/25"
@@ -128,10 +147,13 @@ export function OfferPicker({
           <b className="font-display text-lg">{pdfIncluded ? "uključeno" : `+${formatPrice(pdf.price)}`}</b>
         </label>
       )}
+      <div className="mt-5">
+        <InAppHint />
+      </div>
       <a
         href={`${payBase}&p=${pkg.id}${addPdf ? "&pdf=1" : ""}`}
         onClick={() => track("preview_buy", { paket: pkg.id, ...(addPdf && { pdf: "da" }) })}
-        className="mt-5 flex min-h-14 w-full animate-glow items-center justify-center gap-2 rounded-full bg-coral px-6 text-lg font-semibold text-white hover:bg-coral-dark"
+        className="flex min-h-14 w-full animate-glow items-center justify-center gap-2 rounded-full bg-coral px-6 text-lg font-semibold text-white hover:bg-coral-dark"
       >
         Uzmi {pkg.cta}
         {addPdf ? " + tekst" : ""} za {formatPrice(total)} <ArrowRight className="size-5" />

@@ -21,7 +21,7 @@ const syne = Syne({ variable: "--font-syne", subsets: ["latin", "latin-ext"], we
 export const revalidate = 600;
 
 const title = "Personalizirana pjesma po narudžbi i animirana video čestitka | moja pjesma";
-const description = `Pjesma kao poklon, napisana samo za njih: imena, uspomene i interne fore u originalnoj pjesmi${showPrices() ? ` već od ${formatPrice(fromPrice())}` : ", a prvih 30 sekundi poslušaš besplatno"}. Uz to animirana video čestitka ili pozivnica spremna za WhatsApp i Viber.`;
+const description = `Pjesma kao poklon, napisana samo za njih: imena, uspomene i interne fore u originalnoj pjesmi${showPrices() ? ` već od ${formatPrice(fromPrice())}` : `, a prvih ${siteConfig.preview.seconds} sekundi poslušaš besplatno`}. Uz to animirana video čestitka ili pozivnica spremna za WhatsApp i Viber.`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.siteUrl),

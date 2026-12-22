@@ -75,6 +75,8 @@ export interface GenState {
   seed?: number;
   /** Intro + chorus with the name: the preview. */
   preview_lyrics?: string;
+  /** Length of the preview in seconds (missing on previews made before 23 Dec 2026, which were 30 s). */
+  preview_seconds?: number;
   /** Everything after the preview chorus, for the full song. */
   rest_lyrics?: string;
   /** Shorter ending for the mini package. */

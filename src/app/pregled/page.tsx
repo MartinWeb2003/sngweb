@@ -9,6 +9,7 @@ import { dbEnabled, getOrder } from "@/lib/db";
 import { verifyPay } from "@/lib/sign";
 import { PreviewSeen } from "./PreviewSeen";
 import { PreviewWait } from "./PreviewWait";
+import { RestTeaser } from "./RestTeaser";
 import { OfferPicker } from "./OfferPicker";
 import { PreviewPlayer } from "./PreviewPlayer";
 
@@ -75,7 +76,7 @@ export default async function PreviewPage({ searchParams }: PageProps<"/pregled"
           <span className="text-coral">{row.recipient_name}</span>
         </h1>
         {auto && gen?.title && kind !== "audio" && <p className="mt-2 font-display text-xl font-bold text-ink-soft">„{gen.title}“</p>}
-        {!waiting && src && <p className="mt-3 text-lg leading-relaxed text-ink-soft">Pojačaj zvuk i pusti prvih {siteConfig.preview.seconds} sekundi.</p>}
+        {!waiting && src && <p className="mt-3 text-lg leading-relaxed text-ink-soft">Pojačaj zvuk i pusti {gen?.preview_seconds ? `prvih ${gen.preview_seconds} sekundi` : "pregled"}.</p>}
 
         <div className="mt-6 overflow-hidden rounded-3xl border border-line bg-white p-4 shadow-[0_20px_50px_-25px_rgba(27,21,18,0.35)] sm:p-5">
           {waiting && <PreviewWait id={row.id} t={t} name={row.recipient_name} initial={gen!.stage} />}
@@ -102,11 +103,13 @@ export default async function PreviewPage({ searchParams }: PageProps<"/pregled"
           )}
           {chorus && (
             <details className="mt-4 rounded-2xl bg-cream px-4 py-3 text-sm">
-              <summary className="cursor-pointer font-semibold">Tekst refrena</summary>
+              <summary className="cursor-pointer font-semibold">Tekst pregleda</summary>
               <p className="mt-2 whitespace-pre-line leading-relaxed text-ink-soft">{chorus}</p>
             </details>
           )}
         </div>
+
+        {src && auto && gen?.rest_lyrics && <RestTeaser lyrics={gen.rest_lyrics} />}
 
         {src && (
           <section id="paketi" className="mt-8 scroll-mt-4 rounded-3xl bg-white p-5 ring-2 ring-coral sm:p-6">
@@ -116,8 +119,9 @@ export default async function PreviewPage({ searchParams }: PageProps<"/pregled"
             </p>
             <OfferPicker
               offers={offers}
-              // Automatic previews are saved as song-only until the buyer picks; preselect the most popular package.
-              initial={gen && packageOfRow(row)?.id !== "pozivnica" ? DEFAULT_PACKAGE : (packageOfRow(row)?.id ?? DEFAULT_PACKAGE)}
+              // Automatic previews: preselect the song alone (made and sent in minutes, the easiest yes); the video is the upgrade.
+              initial={auto && packageOfRow(row)?.id !== "pozivnica" ? "pjesma" : gen && packageOfRow(row)?.id !== "pozivnica" ? DEFAULT_PACKAGE : (packageOfRow(row)?.id ?? DEFAULT_PACKAGE)}
+              main={auto ? ["pjesma", "standard"] : undefined}
               payBase={payBase}
               note={auto ? "pjesma stiže par minuta nakon plaćanja" : `pjesma stiže ${delivery}`}
               pdf={gen?.preview_lyrics ? LYRICS_PDF : null}

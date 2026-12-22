@@ -6,7 +6,7 @@ import { genFailedOwnerEmail, songOwnerEmail, songReadyEmail } from "./email";
 import { cancelMails, ownerAddress, sendMail } from "./mail";
 import { sendPreviewMails } from "./preview-mail";
 import { lyricsPdfUrl, signPay } from "./sign";
-import { genEnabled, newSeed, submitFull, submitPreview, taskResult, writeLyrics } from "./songgen";
+import { genEnabled, newSeed, previewSeconds, submitFull, submitPreview, taskResult, writeLyrics } from "./songgen";
 
 /**
  * The automatic song as a small state machine on orders.gen:
@@ -52,6 +52,7 @@ export async function startPreview(orderId: string) {
   try {
     const lyrics = await writeLyrics(row);
     const gen: GenState = { ...lyrics, seed, stage: "glazba", at: now() };
+    gen.preview_seconds = previewSeconds(gen);
     const uuid = await submitPreview(gen, webhookUrl(row.id));
     await saveGen(row, { ...gen, preview: { uuid, at: now(), status: "running" } });
   } catch (e) {

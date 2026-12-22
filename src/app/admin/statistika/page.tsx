@@ -85,6 +85,19 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/stat
     { label: "Platili", n: paid.length },
   ];
 
+  // The free preview flow, from opening the preview page to paying for it.
+  const ev = (n: string) => rows.filter((r) => r.name === n);
+  const fromPreview = (r: StoredEvent) => r.props?.tok === "preview";
+  const previewFunnel = [
+    { label: "Otvorili pregled", n: distinct(ev("preview_view")) },
+    { label: "Pustili pjesmu", n: distinct(ev("preview_play")) },
+    { label: "Odslušali do kraja", n: distinct(ev("preview_end")) },
+    { label: "Kliknuli „Uzmi…”", n: distinct(ev("preview_buy")) },
+    { label: "Otvorili plaćanje", n: distinct(ev("checkout_open").filter(fromPreview)) },
+    { label: "Platili", n: ev("paid").filter(fromPreview).length },
+  ];
+  const appOf = (r: StoredEvent) => String(r.props?.app ?? "nepoznato");
+
   return (
     <div className="min-h-dvh bg-cream">
       <header className="sticky top-0 z-30 border-b border-line bg-cream/95 backdrop-blur">
@@ -121,25 +134,19 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/stat
           <Stat label="Prihod" value={formatPrice(revenue)} />
         </section>
 
-        <section className="mt-5 rounded-3xl border border-line bg-white p-5">
-          <h2 className="font-display text-lg font-bold">Put do kupnje</h2>
-          <ol className="mt-4 space-y-3">
-            {funnel.map((f, i) => (
-              <li key={f.label}>
-                <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="font-semibold">{f.label}</span>
-                  <span className="tabular-nums text-ink-soft">
-                    <b className="text-ink">{f.n}</b>
-                    {i > 0 && <> · {pct(f.n, funnel[i - 1].n)} od prethodnog</>}
-                  </span>
-                </div>
-                <div className="mt-1 h-3 rounded-full bg-cream-2">
-                  <div className="h-3 rounded-full bg-coral" style={{ width: `${visitors ? Math.max(f.n ? 1 : 0, (f.n / visitors) * 100) : 0}%` }} />
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <Funnel title="Put do kupnje" steps={funnel} />
+
+        <Funnel title="Besplatni pregled → plaćanje" steps={previewFunnel}>
+          <p className="mt-4 text-sm text-ink-soft">
+            Vratili se s plaćanja bez kupnje: <b className="text-ink">{distinct(ev("checkout_back"))}</b> · Otvorili pregled u pregledniku iz
+            Facebooka/Instagrama: <b className="text-ink">{ev("preview_inapp").length}</b>
+          </p>
+        </Funnel>
+
+        <div className="mt-5 grid gap-5 md:grid-cols-2">
+          <Table title="Pregled otvoren u" rows={countBy(ev("preview_view"), appOf)} />
+          <Table title="Plaćanje otvoreno u" rows={countBy(ev("checkout_open").filter(fromPreview), appOf)} />
+        </div>
 
         {days > 1 && (
           <section className="mt-5 rounded-3xl border border-line bg-white p-5">
@@ -178,6 +185,32 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/stat
         </p>
       </main>
     </div>
+  );
+}
+
+function Funnel({ title, steps, children }: { title: string; steps: { label: string; n: number }[]; children?: React.ReactNode }) {
+  const top = steps[0]?.n ?? 0;
+  return (
+    <section className="mt-5 rounded-3xl border border-line bg-white p-5">
+      <h2 className="font-display text-lg font-bold">{title}</h2>
+      <ol className="mt-4 space-y-3">
+        {steps.map((f, i) => (
+          <li key={f.label}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="font-semibold">{f.label}</span>
+              <span className="tabular-nums text-ink-soft">
+                <b className="text-ink">{f.n}</b>
+                {i > 0 && <> · {pct(f.n, steps[i - 1].n)} od prethodnog</>}
+              </span>
+            </div>
+            <div className="mt-1 h-3 rounded-full bg-cream-2">
+              <div className="h-3 rounded-full bg-coral" style={{ width: `${top ? Math.max(f.n ? 1 : 0, (f.n / top) * 100) : 0}%` }} />
+            </div>
+          </li>
+        ))}
+      </ol>
+      {children}
+    </section>
   );
 }
 

@@ -7,7 +7,7 @@ import { countOrders, dbEnabled, type GenState, type OrderRow } from "./db";
 
 /**
  * Automatic songs. Claude writes the lyrics (opening on the chorus with the name), Runware's ACE-Step 1.5 XL
- * makes a short preview from intro + chorus, and after payment the same preview is extended into the full song,
+ * makes a ~45 s preview from the chorus + first verse (no intro, the name is sung in the first second), and after payment the same preview is extended into the full song,
  * so the paid song starts with exactly what the buyer heard.
  *
  * Off unless ANTHROPIC_API_KEY and RUNWARE_API_KEY are set (and GENERATION_ENABLED isn't "false"); then orders
@@ -60,13 +60,14 @@ const LYRICS_SCHEMA = {
     key: { type: "string", description: "Key like 'D minor' or 'G major'." },
     preview_lyrics: {
       type: "string",
-      description: "'[intro]' then '[chorus]' with 4 to 6 short lines (6 to 9 syllables each); the name is sung in the first chorus line.",
+      description:
+        "Starts DIRECTLY with '[chorus]' (no intro): 4 to 6 short lines (6 to 9 syllables each), the name sung in the very first line. Then '[verse]' with 4 lines full of the buyer's own details.",
     },
     rest_lyrics: {
       type: "string",
-      description: "Rest of the song after the first chorus: [verse], [chorus], [verse] or [bridge], [chorus], [outro].",
+      description: "Rest of the song after the first chorus and first verse: [chorus], [verse] or [bridge], [chorus], [outro].",
     },
-    mini_rest_lyrics: { type: "string", description: "Short ending for a 60 s version: one [verse] of 4 lines and an [outro] line." },
+    mini_rest_lyrics: { type: "string", description: "Short ending for a 75 s version, after the first chorus and verse: the [chorus] again and an [outro] line." },
   },
   required: ["title", "style", "bpm", "key", "preview_lyrics", "rest_lyrics", "mini_rest_lyrics"],
   additionalProperties: false,
@@ -75,7 +76,7 @@ const LYRICS_SCHEMA = {
 const SYSTEM = `Pišeš tekstove personaliziranih pjesama na hrvatskom za "moja pjesma" (pjesme za rođendane, obljetnice, vjenčanja, pozivnice). Pjesmu zatim pjeva AI glazbeni model (ACE-Step), pa tekst mora biti lako pjevljiv.
 
 Pravila:
-- Pjesma POČINJE refrenom: kratki [intro] (bez teksta), zatim [chorus] u kojem se ime pjeva već u prvom stihu. Taj početak je besplatni pregled od ${siteConfig.preview.seconds} sekundi, pa mora odmah zvučati osobno i zarazno.
+- Pjesma POČINJE ODMAH refrenom, BEZ uvoda: prvo [chorus] u kojem se ime pjeva već u prvom stihu, zatim prva [verse] s najosobnijim sitnicama iz priče (nadimak, fora, mjesto, navika). Taj početak (preview_lyrics) je besplatni pregled od oko ${siteConfig.preview.seconds} sekundi: kupac u njemu mora čuti ime u prvoj sekundi i prepoznati svoju priču u strofi.
 - Koristi stvarne sitnice iz priče kupca (nadimke, fore, navike, mjesta, imena). Ništa ne izmišljaj o osobi što bi moglo biti netočno; općenite slike su u redu.
 - Prirodan hrvatski, kao da su pisali ljudi: jasne rime ili asonance, bez kitnjastih fraza i bez engleskih riječi osim ako ih kupac koristi. Ne koristi crtice (– ili —) ni emoji.
 - PJEVLJIVOST JE NAJVAŽNIJA, jer model inače žuri i guta riječi:
@@ -87,7 +88,7 @@ Pravila:
 - Ime piši točno kako ga je kupac napisao. Ako je dijalekt jasan iz priče (npr. Dalmacija, ikavica), smiješ ga lagano koristiti.
 - Ako je to video pozivnica, refren poziva goste na proslavu i spominje slavljenika; datum, sat i mjesto iz priče pjevaj u strofama.
 - Ton prati prigodu: veselo za rođendan, nježno za obljetnicu, toplo i dirljivo za roditelje i bake, smiješno ako kupac piše fore.
-- Oznake sekcija na engleskom u uglatim zagradama: [intro], [verse], [chorus], [bridge], [outro]. Bez ikakvih drugih napomena u tekstu.
+- Oznake sekcija na engleskom u uglatim zagradama: [verse], [chorus], [bridge], [outro]. Nikad [intro] na početku. Bez ikakvih drugih napomena u tekstu.
 - Cijeli tekst (preview_lyrics + rest_lyrics) najviše 1200 znakova, za pjesmu od oko 2:30.
 - style piši na engleskom, za glazbeni model: žanr, instrumenti, spol i boja glavnog vokala, raspoloženje. Bez imena stvarnih izvođača.`;
 
@@ -105,14 +106,26 @@ const lyricLines = (text: string) =>
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith("["));
 
+/** The text of the first [tag] section (up to the next section tag). */
+export function section(text: string, tag: string) {
+  const m = text.match(new RegExp(`\\[${tag}[^\\]]*\\]([\\s\\S]*?)(?=\\n\\s*\\[|$)`, "i"));
+  return m ? m[1] : "";
+}
+
+/** Drops an intro (or anything) before the first sung section, so the preview opens on the name. */
+export const noIntro = (preview: string) => preview.replace(/^[\s\S]*?(?=\[(chorus|verse))/i, "").trim();
+
 /** What makes lyrics too dense to sing cleanly, as feedback for one rewrite (empty when fine). */
 export function densityProblems(preview: string, rest: string) {
   const out: string[] = [];
-  const chorus = lyricLines(preview);
+  const chorus = lyricLines(section(preview, "chorus"));
+  const verse = lyricLines(section(preview, "verse"));
+  if (!verse.length) out.push("preview_lyrics mora nakon refrena imati [verse] od 4 stiha s detaljima iz priče.");
+  if (verse.length > 4) out.push(`Strofa u preview_lyrics ima ${verse.length} stihova, smije najviše 4.`);
   const total = chorus.reduce((a, l) => a + syllables(l), 0);
   if (chorus.length > 6) out.push(`Refren u preview_lyrics ima ${chorus.length} stihova, smije najviše 6.`);
   if (total > 48) out.push(`Refren ima ${total} slogova, smije najviše 44.`);
-  const long = [...chorus, ...lyricLines(rest)].filter((l) => syllables(l) > 10);
+  const long = [...lyricLines(preview), ...lyricLines(rest)].filter((l) => syllables(l) > 10);
   if (long.length) out.push(`Ovi stihovi imaju više od 10 slogova, skrati ih: ${long.slice(0, 6).map((l) => `"${l}"`).join(", ")}.`);
   return out;
 }
@@ -250,7 +263,7 @@ function clean(out: Lyrics) {
     style: out.style.trim().slice(0, 600),
     bpm: Math.min(126, Math.max(66, Math.round(out.bpm) || 100)),
     key: /^[A-G][#b]? (major|minor)$/i.test(out.key.trim()) ? out.key.trim() : "",
-    preview_lyrics: out.preview_lyrics.trim(),
+    preview_lyrics: noIntro(out.preview_lyrics.trim()),
     rest_lyrics: out.rest_lyrics.trim(),
     mini_rest_lyrics: out.mini_rest_lyrics.trim(),
   };
@@ -278,12 +291,16 @@ async function runware(tasks: Record<string, unknown>[]): Promise<{ data: Runwar
   return { data: body.data ?? [], errors };
 }
 
-const base = (uuid: string, webhookURL: string, gen: GenState) => ({
+/** Preview only: the singer comes in at once, so the buyer hears the name in the first seconds (the model likes long intros). */
+const NO_INTRO = "song starts directly with the vocal chorus, vocals enter on the first beat, no intro";
+const NO_INTRO_NEG = "long instrumental intro, instrumental opening, delayed vocals";
+
+const base = (uuid: string, webhookURL: string, gen: GenState, preview = false) => ({
   taskType: "audioInference",
   taskUUID: uuid,
   model: MODEL(),
-  positivePrompt: `${gen.style || "Warm Croatian pop"}, ${VOCAL_STYLE}`,
-  negativePrompt: gen.negative ? `${NEGATIVE}, ${gen.negative}` : NEGATIVE,
+  positivePrompt: preview ? `${NO_INTRO}, ${gen.style || "Warm Croatian pop"}, ${VOCAL_STYLE}` : `${gen.style || "Warm Croatian pop"}, ${VOCAL_STYLE}`,
+  negativePrompt: [NEGATIVE, gen.negative, preview && NO_INTRO_NEG].filter(Boolean).join(", "),
   seed: gen.seed,
   outputType: "URL",
   outputFormat: "MP3",
@@ -301,11 +318,14 @@ const settings = (gen: GenState, lyrics: string) => ({
   vocalLanguage: "hr",
 });
 
-/** Starts the preview (intro + chorus). Returns the task id, or throws with Runware's message. */
+/** Preview length: chorus + first verse; slow songs need a few seconds more to finish the verse. */
+export const previewSeconds = (gen: GenState) => siteConfig.preview.seconds + ((gen.bpm ?? 100) < 85 ? 7 : 0);
+
+/** Starts the preview (chorus + first verse, no intro). Returns the task id, or throws with Runware's message. */
 export async function submitPreview(gen: GenState, webhookURL: string) {
   const uuid = crypto.randomUUID();
   const { errors } = await runware([
-    { ...base(uuid, webhookURL, gen), duration: siteConfig.preview.seconds, settings: settings(gen, gen.preview_lyrics ?? "") },
+    { ...base(uuid, webhookURL, gen, true), duration: gen.preview_seconds ?? previewSeconds(gen), settings: settings(gen, gen.preview_lyrics ?? "") },
   ]);
   if (errors.length) throw new Error(errors.map((e) => e.message || e.code).join("; ") || "runware error");
   return uuid;
@@ -326,7 +346,8 @@ export async function submitFull(row: OrderRow, gen: GenState, webhookURL: strin
   const mini = packageOfRow(row)?.id === "mini";
   // A short instrumental bar at the join, so the first new line is not sung over the seam (it got swallowed there).
   const lyrics = `${gen.preview_lyrics}\n\n[instrumental]\n\n${mini ? gen.mini_rest_lyrics || gen.rest_lyrics : gen.rest_lyrics}`;
-  const keep = Math.max(10, siteConfig.preview.seconds - 2);
+  // Previews made before 23 Dec 2026 were 30 s with no stored length.
+  const keep = Math.max(10, (gen.preview_seconds ?? 30) - 2);
   const { errors } = await runware([
     {
       ...base(uuid, webhookURL, gen),

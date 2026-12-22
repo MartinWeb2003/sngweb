@@ -40,7 +40,7 @@ export const PACKAGES: Package[] = [
     name: "Mini pjesmica",
     price: 7,
     short: "Kratka pjesma s imenom, za brzu čestitku",
-    includes: ["45 do 60 sekundi: strofa i refren s imenom", "Kratki video za WhatsApp i Viber", "Gotovo za 1 do 2 dana"],
+    includes: ["Oko 75 sekundi: refren s imenom, strofa i završetak", "Kratki video za WhatsApp i Viber", "Gotovo za 1 do 2 dana"],
     delivery: "1 do 2 dana",
     video: true,
     express: false,

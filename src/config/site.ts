@@ -70,10 +70,10 @@ export const siteConfig = {
      * GENERATION_ENABLED=false, orders fall back to the manual preview from /admin.
      */
     auto: true as boolean,
-    /** Length of the preview: the song opens on the chorus with the name, so this is intro + chorus. */
-    seconds: 30,
+    /** Length of the preview: chorus (name in the first second) + first verse; slow songs get 7 s more. */
+    seconds: 45,
     /** Full song length after payment, by package (the preview is extended into it). */
-    fullSeconds: { mini: 60, default: 150 } as Record<string, number>,
+    fullSeconds: { mini: 75, default: 150 } as Record<string, number>,
     /** How long the automatic preview takes, shown in the form and on the waiting screen. */
     eta: "za minutu-dvije",
     /**

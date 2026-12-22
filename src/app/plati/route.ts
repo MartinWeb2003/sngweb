@@ -2,6 +2,9 @@ import { revolutPayUrl, siteConfig } from "@/config/site";
 import { dbEnabled, getOrder, patchOrder } from "@/lib/db";
 import { previewPageUrl, verifyPay } from "@/lib/sign";
 import { openCheckout } from "@/lib/checkout";
+import { after } from "next/server";
+import { recordEvent, requestFacts } from "@/lib/analytics-server";
+import { inAppOf } from "@/lib/inapp";
 import { LYRICS_PDF, packageLabel, packageOfRow, previewOffers } from "@/config/packages";
 
 /**
@@ -41,7 +44,12 @@ export async function GET(req: Request) {
       ...(pdfLine ? [{ label: LYRICS_PDF.name, price: pdfLine }] : []),
     ],
     // Back from checkout: preview orders return to their preview page, where the packages are.
-    ...(row.flow === "preview" && (row.preview_url || row.gen) && { cancelUrl: previewPageUrl(row.id) }),
+    // "nazad=1" lets the page count a return from checkout without paying.
+    ...(row.flow === "preview" && (row.preview_url || row.gen) && { cancelUrl: `${previewPageUrl(row.id)}&nazad=1` }),
   });
+  const facts = requestFacts(req);
+  const app = inAppOf(req.headers.get("user-agent") ?? "") ?? "preglednik";
+  const props = { paket: row.package ?? "", iznos: Number(row.total_eur), tok: row.flow ?? "", app, ok: !!url };
+  after(() => recordEvent({ name: "checkout_open", path: "/plati", props, ...facts }));
   return Response.redirect(url ?? revolutPayUrl(row.id), 303);
 }

@@ -153,7 +153,7 @@ export function PreviewWait({ id, t, name, initial }: { id: string; t: string; n
 
       {count > 0 && (
         <div className="mt-6 rounded-2xl bg-night px-5 py-5 text-left text-white">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-amber">Refren je napisan</p>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-amber">Tekst je napisan</p>
           {words.title && <p className="mt-1 font-display text-xl font-extrabold">„{words.title}“</p>}
           <div className="mt-3 space-y-1 text-[17px] leading-snug">
             {words.lines.slice(0, visible).map((l, i) => (
