@@ -1,5 +1,5 @@
 import { Headphones, PencilLine, ThumbsUp } from "lucide-react";
-import { siteConfig } from "@/config/site";
+import { saleOn, siteConfig } from "@/config/site";
 
 /**
  * Hero card while prices are kept for the preview page: the free preview in three steps, with a "besplatno"
@@ -16,7 +16,7 @@ export function FreePreviewCard({ className = "" }: { className?: string }) {
     <div className={`relative max-w-md ${className}`}>
       <div
         aria-hidden="true"
-        className="absolute -right-4 -top-7 z-10 flex size-[5.6rem] animate-wobble flex-col items-center justify-center rounded-full bg-amber text-ink shadow-[0_6px_0_rgba(27,21,18,0.15)] ring-4 ring-cream"
+        className="absolute -right-1 -top-7 z-10 flex size-[5.6rem] sm:-right-4 animate-wobble flex-col items-center justify-center rounded-full bg-amber text-ink shadow-[0_6px_0_rgba(27,21,18,0.15)] ring-4 ring-cream"
       >
         <span className="text-[9px] font-bold uppercase tracking-wider">pregled</span>
         <span className="font-display text-[12px] font-extrabold uppercase leading-none tracking-tight">besplatno</span>
@@ -42,6 +42,11 @@ export function FreePreviewCard({ className = "" }: { className?: string }) {
           ))}
         </ol>
         <p className="bg-cream-2 px-5 py-2.5 text-center text-sm font-semibold">Ne trebaš karticu. Bez obveze.</p>
+        {saleOn() && (
+          <p className="bg-night px-5 py-2 text-center text-sm font-semibold text-white">
+            🎄 <span className="text-amber">{siteConfig.sale.name}</span> do {siteConfig.sale.endsLabel}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ import { appSource, BOT_UA, recordEvent, requestFacts, type EventName } from "@/
 
 /** Beacon endpoint for the cookieless analytics (src/lib/analytics.ts). Always answers 204. */
 
-const CLIENT_EVENTS: EventName[] = ["pageview", "form_view", "form_start", "package_pick", "form_step", "preview_view", "preview_buy"];
+const CLIENT_EVENTS: EventName[] = ["pageview", "form_view", "form_start", "package_pick", "form_step", "preview_view", "preview_play", "preview_end", "preview_buy"];
 const PRIVATE = ["/admin", "/potvrda", "/api"];
 
 const clip = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);

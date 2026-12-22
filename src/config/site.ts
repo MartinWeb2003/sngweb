@@ -47,8 +47,8 @@ export const siteConfig = {
    */
   sale: {
     active: true as boolean,
-    name: "Božićna ponuda",
-    shortName: "Božićna ponuda",
+    name: "Božićno-novogodišnja akcija",
+    shortName: "Blagdanska akcija",
     endsAt: "2027-01-06T23:59:59+01:00",
     endsLabel: "6. 1.",
   },

@@ -12,7 +12,7 @@ const previewSteps = [
   {
     icon: Headphones,
     title: `Besplatno poslušaš prvih ${pv.seconds} s`,
-    text: `Pregled pjesme stiže na tvoj e-mail ${pv.eta}. Ništa ne plaćaš unaprijed, a ispravke su besplatne.`,
+    text: `Pregled pjesme stiže na tvoj e-mail ${pv.eta}. Ništa ne plaćaš unaprijed.`,
   },
   {
     icon: Mail,

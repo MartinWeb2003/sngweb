@@ -4,7 +4,7 @@
  * visit counts, not only visitors who accepted cookies. Never sends anything the visitor typed. Client only.
  */
 
-export type ClientEvent = "pageview" | "form_view" | "form_start" | "package_pick" | "form_step" | "preview_view" | "preview_buy";
+export type ClientEvent = "pageview" | "form_view" | "form_start" | "package_pick" | "form_step" | "preview_view" | "preview_play" | "preview_end" | "preview_buy";
 
 let pageviews = 0;
 

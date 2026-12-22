@@ -68,6 +68,8 @@ export interface GenState {
   at: string;
   title?: string;
   style?: string;
+  /** Extra negative prompt for the chosen genre (keeps a ballad from turning into dance pop and so on). */
+  negative?: string;
   bpm?: number;
   key?: string;
   seed?: number;

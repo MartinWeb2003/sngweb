@@ -132,7 +132,7 @@ export async function POST(req: Request) {
   let auto = flow === "preview" && genEnabled();
   if (auto) {
     if ((await previewsToday(order.customerEmail)) >= PER_EMAIL_DAILY) {
-      return json({ ok: false, error: `Na ovu adresu danas smo već poslali ${PER_EMAIL_DAILY} pregleda. Odgovori na mail s pregledom ako bi nešto promijenio/la, ili nam piši na ${siteConfig.ownerEmail}.` }, 429);
+      return json({ ok: false, error: `Na ovu adresu danas smo već poslali ${PER_EMAIL_DAILY} pregleda. Za još jednu pjesmu piši nam na ${siteConfig.ownerEmail}.` }, 429);
     }
     if (!(await underDailyCap())) auto = false;
   }

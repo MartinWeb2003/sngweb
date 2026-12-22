@@ -264,10 +264,10 @@ ${r.express ? row("Hitna izrada", "da") : ""}
 ${row("Plaćeno", `<b>${formatPrice(r.total_eur)}</b>`)}
 </table>
 <p style="font-size:15px;line-height:1.6;margin:0 0 14px">Gotov${r.video ? "i" : ""} ${files} na ovaj e-mail ${eta}.</p>
-<p style="font-size:14px;line-height:1.55;margin-top:16px">Želiš nešto dodati u priču ili ispraviti ime? Samo odgovori na ovaj mail.</p>
+<p style="font-size:14px;line-height:1.55;margin-top:16px">Pitanje? Samo odgovori na ovaj mail.</p>
 <p style="font-size:14px;margin-top:16px">Pozdrav,<br>${esc(siteConfig.brandName)}</p>`,
   );
-  const text = `Narudžba ${orderId} je potvrđena: plaćanje od ${formatPrice(r.total_eur)} je uspjelo. Krećemo s izradom pjesme za ${r.recipient_name}; gotov${r.video ? "i" : ""} ${files} na ovaj e-mail ${eta}. Želiš nešto dodati? Odgovori na ovaj mail.`;
+  const text = `Narudžba ${orderId} je potvrđena: plaćanje od ${formatPrice(r.total_eur)} je uspjelo. Krećemo s izradom pjesme za ${r.recipient_name}; gotov${r.video ? "i" : ""} ${files} na ovaj e-mail ${eta}. Pitanje? Odgovori na ovaj mail.`;
   return { subject, html, text };
 }
 
@@ -318,20 +318,20 @@ export function previewReadyEmail(r: OrderRow, pageUrl: string) {
     `<p style="font-size:15px;line-height:1.6;margin:0 0 16px">Evo prvih ${pv.seconds} sekundi. Pusti je${r.customer_name ? `, ${esc(r.customer_name)}` : ""}, s pojačanim zvukom.</p>
 ${button(pageUrl, "▶ Poslušaj pregled")}
 <p style="font-size:15px;line-height:1.6;margin:16px 0 14px">Sviđa ti se? Na istoj stranici odabereš paket (već od <b>${formatPrice(fromPrice())}</b>) i cijela pjesma stiže na ovaj e-mail.</p>
-<p style="font-size:14px;line-height:1.55;margin:0 0 14px">Nešto bi promijenio/la? Odgovori na ovaj mail, ispravke su besplatne. ${esc(gu.title)}.</p>
+<p style="font-size:14px;line-height:1.55;margin:0 0 14px">${esc(gu.title)}.</p>
 <p style="font-size:14px;margin-top:16px">Pozdrav,<br>${esc(siteConfig.brandName)}</p>`,
   );
-  const text = `Pregled pjesme za ${r.recipient_name} je gotov. Poslušaj ga ovdje: ${pageUrl} Ako ti se svidi, na istoj stranici odabereš paket (već od ${formatPrice(fromPrice())}) i dobivaš cijelu pjesmu. Ispravke su besplatne, samo odgovori na ovaj mail.`;
+  const text = `Pregled pjesme za ${r.recipient_name} je gotov. Poslušaj ga ovdje: ${pageUrl} Ako ti se svidi, na istoj stranici odabereš paket (već od ${formatPrice(fromPrice())}) i dobivaš cijelu pjesmu.`;
   return { subject, html, text };
 }
 
-/** Follow-ups after the preview (step 1 the next day, step 2 three days later), cancelled once paid. */
+/** Follow-up after the preview (step 1, 3 hours later), cancelled once paid. Step 2 is unused. */
 export function previewReminderEmail(r: OrderRow, pageUrl: string, step: 1 | 2) {
   const who = esc(r.recipient_name);
   const subject = step === 1 ? "Jesi li poslušao/la svoju pjesmu?" : "Tvoja pjesma te još čeka";
   const intro =
     step === 1
-      ? `Prije par sati nastao je početak pjesme za <b>${who}</b>. Ako ti se sviđa, cijela pjesma je jedan klik daleko i stiže na e-mail par minuta nakon plaćanja (već od ${formatPrice(fromPrice())}). Ako bi nešto promijenio/la, samo odgovori na ovaj mail i ispravit ćemo besplatno.`
+      ? `Prije par sati nastao je početak pjesme za <b>${who}</b>. Ako ti se sviđa, cijela pjesma je jedan klik daleko i stiže na e-mail par minuta nakon plaćanja (već od ${formatPrice(fromPrice())}).`
       : `Pjesma za <b>${who}</b> i dalje te čeka. Odabereš paket (već od <b>${formatPrice(fromPrice())}</b>) i cijela pjesma stiže na e-mail. Ako si se predomislio/la, ovaj mail slobodno zanemari, ništa nisi dužan/na.`;
   const html = shell(
     step === 1 ? "Kako ti se čini pjesma?" : "Pjesma te još čeka",
@@ -340,7 +340,7 @@ ${button(pageUrl, "▶ Poslušaj ponovno")}
 <p style="font-size:13px;color:#7a6a5f;margin-top:12px">${esc(gu.title)}.</p>
 <p style="font-size:14px;margin-top:16px">Pozdrav,<br>${esc(siteConfig.brandName)}</p>`,
   );
-  const text = `Pjesma za ${r.recipient_name} te čeka: ${pageUrl} Cijela pjesma već od ${formatPrice(fromPrice())}. Ispravke su besplatne, odgovori na ovaj mail.`;
+  const text = `Pjesma za ${r.recipient_name} te čeka: ${pageUrl} Cijela pjesma već od ${formatPrice(fromPrice())}.`;
   return { subject, html, text };
 }
 
@@ -353,10 +353,10 @@ function paidAutoEmail(r: OrderRow, orderId: string, eta: string) {
     `Hvala${r.customer_name ? `, ${esc(r.customer_name)}` : ""}! Dovršavamo tvoju pjesmu`,
     `<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Plaćanje od <b>${formatPrice(r.total_eur)}</b> je uspjelo (${esc(packageLabel(r))}). Cijela pjesma za <b>${esc(r.recipient_name)}</b> stiže na ovaj e-mail <b>za par minuta</b>, kao nastavak pregleda koji si čuo/la.</p>
 ${r.video ? `<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Animirani video stiže ${esc(eta)}.</p>` : ""}
-<p style="font-size:14px;line-height:1.55;margin-top:16px">Nešto bi promijenio/la? Odgovori na ovaj mail. ${esc(gu.title)}.</p>
+<p style="font-size:14px;line-height:1.55;margin-top:16px">${esc(gu.title)}.</p>
 <p style="font-size:14px;margin-top:16px">Pozdrav,<br>${esc(siteConfig.brandName)}</p>`,
   );
-  const text = `Plaćanje od ${formatPrice(r.total_eur)} je uspjelo (${orderId}). Cijela pjesma za ${r.recipient_name} stiže na ovaj e-mail za par minuta.${r.video ? ` Video stiže ${eta}.` : ""} Nešto bi promijenio/la? Odgovori na ovaj mail.`;
+  const text = `Plaćanje od ${formatPrice(r.total_eur)} je uspjelo (${orderId}). Cijela pjesma za ${r.recipient_name} stiže na ovaj e-mail za par minuta.${r.video ? ` Video stiže ${eta}.` : ""}`;
   return { subject, html, text };
 }
 
@@ -371,11 +371,11 @@ ${button(songUrl, "▶ Poslušaj i preuzmi MP3")}
 ${pdfUrl ? `<p style="font-size:15px;line-height:1.6;margin:16px 0 10px">Tekst pjesme je složen za ispis: otvori ga i isprintaj na A4, za uokviriti ili priložiti uz poklon.</p>
 ${button(pdfUrl, "📄 Tekst pjesme (PDF)", "#1b1512")}` : ""}
 ${r.video ? `<p style="font-size:15px;line-height:1.6;margin:16px 0 14px">Animirani video za WhatsApp i Viber stiže ${esc(eta)}, na ovaj e-mail.</p>` : ""}
-<p style="font-size:14px;line-height:1.55;margin:16px 0 14px">Krivo ime ili bi nešto promijenio/la? Odgovori na ovaj mail i ispravit ćemo. ${esc(gu.title)} (javi se unutar ${gu.days} dana).</p>
+<p style="font-size:14px;line-height:1.55;margin:16px 0 14px">${esc(gu.title)} (javi se unutar ${gu.days} dana).</p>
 <p style="font-size:13px;color:#7a6a5f;margin-top:12px">Broj narudžbe: #${esc(r.id)}</p>
 <p style="font-size:14px;margin-top:16px">Pozdrav,<br>${esc(siteConfig.brandName)}</p>`,
   );
-  const text = `Pjesma za ${r.recipient_name} je gotova: ${songUrl}${pdfUrl ? ` Tekst pjesme (PDF): ${pdfUrl}` : ""}${r.video ? ` Video stiže ${eta}.` : ""} Nešto bi promijenio/la? Odgovori na ovaj mail.`;
+  const text = `Pjesma za ${r.recipient_name} je gotova: ${songUrl}${pdfUrl ? ` Tekst pjesme (PDF): ${pdfUrl}` : ""}${r.video ? ` Video stiže ${eta}.` : ""}`;
   return { subject, html, text };
 }
 

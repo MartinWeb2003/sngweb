@@ -24,7 +24,10 @@ export interface Package {
   badge?: string;
   /** Only offered while the holiday offer (siteConfig.sale) runs. */
   seasonal?: boolean;
-  /** Real reference price for bundles (2 × 15 €), shown struck through. */
+  /**
+   * Regular price, shown struck through while the holiday sale (siteConfig.sale) runs; hidden after it.
+   * EU price rules: this must be the lowest price charged in the 30 days before the sale.
+   */
   was?: number;
   /** The form asks about two people instead of one. */
   twoPeople?: boolean;
@@ -48,8 +51,9 @@ export const PACKAGES: Package[] = [
     cta: "pjesmu",
     name: "Samo pjesma",
     price: 10,
+    was: 15,
     short: "Cijela pjesma s imenom, bez videa",
-    includes: ["Cijela pjesma s imenom i vašim forama (MP3)", "Stiže na e-mail par minuta nakon plaćanja", "Jedna besplatna izmjena teksta"],
+    includes: ["Cijela pjesma s imenom i vašim forama (MP3)", "Stiže na e-mail par minuta nakon plaćanja"],
     delivery: "isti dan",
     video: false,
     express: true,
@@ -59,12 +63,12 @@ export const PACKAGES: Package[] = [
     cta: "pjesmu i video",
     name: "Pjesma + video",
     price: 15,
+    was: 25,
     short: "Cijela pjesma i animirani video",
     includes: [
       "Cijela pjesma s imenom i vašim forama (MP3)",
       "Animirani video za WhatsApp i Viber (MP4)",
       "Hitna izrada uključena: gotovo isti dan",
-      "Jedna besplatna izmjena teksta",
     ],
     delivery: "isti dan",
     video: true,
@@ -81,7 +85,6 @@ export const PACKAGES: Package[] = [
       "Pjesma s imenom slavljenika i detaljima proslave",
       "Animirani video: datum, sat i mjesto na ekranu",
       "Spremno za slanje gostima na WhatsApp i Viber",
-      "Izmjena detalja besplatna (sat, mjesto, datum)",
     ],
     delivery: "1 do 2 dana",
     video: true,
@@ -139,7 +142,11 @@ export const hasLyricsPdf = (r: { package?: string | null; story?: string | null
 export const packageById = (id: string | null | undefined) => PACKAGES.find((p) => p.id === id);
 
 /** Packages on offer right now (the seasonal bundle only while the holiday offer runs). */
-export const availablePackages = (now?: Date) => PACKAGES.filter((p) => !p.seasonal || saleOn(now));
+/** Packages on offer now: seasonal ones only during the sale, and struck-through prices only during the sale. */
+export const availablePackages = (now?: Date): Package[] => {
+  const on = saleOn(now);
+  return PACKAGES.filter((p) => !p.seasonal || on).map((p) => (on || !p.was ? p : { ...p, was: undefined }));
+};
 
 /** Lowest price on offer, for "već od 7 €". */
 export const fromPrice = () => Math.min(...availablePackages().map((p) => p.price));

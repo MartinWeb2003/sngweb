@@ -28,7 +28,7 @@ const getFaqs = () => {
   ...previewFaqs,
   {
     q: "Što ako im se ne svidi?",
-    a: `Ispravke su besplatne: krivo ime, fora koja fali ili drugi stil, samo nam javi. A ako ih pjesma ni onda ne dirne, javi nam se unutar ${g.days} dana od isporuke na ${siteConfig.ownerEmail} i vraćamo ti cijeli iznos.`,
+    a: `Zato prvo besplatno poslušaš pregled i plaćaš tek ako ti se svidi. A ako ih cijela pjesma ne dirne, javi nam se unutar ${g.days} dana od isporuke na ${siteConfig.ownerEmail} i vraćamo ti cijeli iznos.`,
   },
   {
     q: "Koliko traje izrada?",

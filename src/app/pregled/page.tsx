@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { HeartHandshake, MessageCircle } from "lucide-react";
-import { siteConfig } from "@/config/site";
+import { saleOn, siteConfig } from "@/config/site";
 import { DEFAULT_PACKAGE, LYRICS_PDF, packageOfRow, previewOffers } from "@/config/packages";
 import { Logo } from "@/components/Logo";
 import { dbEnabled, getOrder } from "@/lib/db";
@@ -10,6 +10,7 @@ import { verifyPay } from "@/lib/sign";
 import { PreviewSeen } from "./PreviewSeen";
 import { PreviewWait } from "./PreviewWait";
 import { OfferPicker } from "./OfferPicker";
+import { PreviewPlayer } from "./PreviewPlayer";
 
 export const metadata: Metadata = {
   title: "Tvoj pregled pjesme",
@@ -73,7 +74,7 @@ export default async function PreviewPage({ searchParams }: PageProps<"/pregled"
           {waiting ? "Pišemo pjesmu za " : "Pjesma za "}
           <span className="text-coral">{row.recipient_name}</span>
         </h1>
-        {auto && gen?.title && <p className="mt-2 font-display text-xl font-bold text-ink-soft">„{gen.title}“</p>}
+        {auto && gen?.title && kind !== "audio" && <p className="mt-2 font-display text-xl font-bold text-ink-soft">„{gen.title}“</p>}
         {!waiting && src && <p className="mt-3 text-lg leading-relaxed text-ink-soft">Pojačaj zvuk i pusti prvih {siteConfig.preview.seconds} sekundi.</p>}
 
         <div className="mt-6 overflow-hidden rounded-3xl border border-line bg-white p-4 shadow-[0_20px_50px_-25px_rgba(27,21,18,0.35)] sm:p-5">
@@ -81,7 +82,9 @@ export default async function PreviewPage({ searchParams }: PageProps<"/pregled"
           {kind === "video" && (
             <video src={src} controls playsInline preload="metadata" className="aspect-[9/16] max-h-[70dvh] w-full rounded-2xl bg-ink object-contain" />
           )}
-          {kind === "audio" && <audio src={src} controls controlsList="nodownload" preload="metadata" className="w-full" />}
+          {kind === "audio" && (
+            <PreviewPlayer src={src} name={row.recipient_name} title={auto ? gen?.title : undefined} occasion={row.occasion ?? undefined} />
+          )}
           {kind === "link" && (
             <a
               href={src}
@@ -106,7 +109,7 @@ export default async function PreviewPage({ searchParams }: PageProps<"/pregled"
         </div>
 
         {src && (
-          <section className="mt-8 rounded-3xl bg-white p-5 ring-2 ring-coral sm:p-6">
+          <section id="paketi" className="mt-8 scroll-mt-4 rounded-3xl bg-white p-5 ring-2 ring-coral sm:p-6">
             <h2 className="font-display text-2xl font-extrabold">Sviđa ti se? Odaberi paket</h2>
             <p className="mb-4 mt-1 text-ink-soft">
               {auto ? "Cijela pjesma je nastavak ovog pregleda i stiže na e-mail par minuta nakon plaćanja." : `Cijela pjesma stiže na e-mail ${delivery}.`}
@@ -118,6 +121,7 @@ export default async function PreviewPage({ searchParams }: PageProps<"/pregled"
               payBase={payBase}
               note={auto ? "pjesma stiže par minuta nakon plaćanja" : `pjesma stiže ${delivery}`}
               pdf={gen?.preview_lyrics ? LYRICS_PDF : null}
+              sale={saleOn() ? { name: siteConfig.sale.name, endsLabel: siteConfig.sale.endsLabel } : null}
             />
           </section>
         )}
@@ -133,13 +137,13 @@ export default async function PreviewPage({ searchParams }: PageProps<"/pregled"
           <div className="flex gap-3 rounded-2xl border border-line bg-white/70 p-4 text-sm">
             <MessageCircle className="size-6 shrink-0 text-coral" />
             <p>
-              <b className="block text-ink">Nešto bi promijenio/la?</b>
+              <b className="block text-ink">Imaš pitanje?</b>
               <span className="text-ink-soft">
                 Odgovori na mail s pregledom ili piši na{" "}
                 <a href={`mailto:${siteConfig.ownerEmail}`} className="underline underline-offset-2">
                   {siteConfig.ownerEmail}
                 </a>
-                . Ispravke su besplatne.
+                .
               </span>
             </p>
           </div>

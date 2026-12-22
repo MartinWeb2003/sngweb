@@ -126,12 +126,61 @@ const VOCAL_STYLE =
 const NEGATIVE =
   "rushed vocals, skipped words, mumbled lyrics, slurred words, robotic voice, heavy autotune, monotone flat delivery, spoken word, rap, distorted vocals";
 
+/**
+ * Fixed sound per style the buyer picks, so "Tamburaški" and "Emotivna balada" come out as clearly different songs
+ * instead of the same pop track. The genre tags go first in the music prompt (ACE-Step weighs early tags most),
+ * the tempo is kept inside the genre's range, and the negative prompt keeps out what does not belong.
+ */
+export const GENRES: Record<string, { sound: string; bpm: [number, number]; avoid: string; hint: string }> = {
+  "Veselo i zabavno": {
+    sound: "upbeat Balkan party pop, punchy four-on-the-floor kick, bright brass stabs, hand claps, funky bass, festive celebration energy",
+    bpm: [116, 126],
+    avoid: "slow ballad, sad, melancholic, solo piano",
+    hint: "zaigrano, za pjevanje uglas na slavlju",
+  },
+  "Emotivna balada": {
+    sound: "emotional piano ballad, soft grand piano, warm string section, gentle acoustic guitar, slow and intimate, tender heartfelt",
+    bpm: [66, 78],
+    avoid: "dance beat, four-on-the-floor, edm, brass, fast tempo, party",
+    hint: "nježno, dirljivo, dugi otpjevani stihovi",
+  },
+  "Pop / Zabavno": {
+    sound: "Croatian zabavna pop, Mediterranean Adriatic pop, strummed acoustic guitar, mandolin, accordion accents, warm bass, light live drums, sunny summer feel",
+    bpm: [96, 110],
+    avoid: "edm, trap, heavy synth, rock guitar",
+    hint: "pjevno, toplo, kao ljetni radijski hit",
+  },
+  "Tamburaški / Narodno": {
+    sound: "Slavonian tamburica folk band, tamburica ensemble with bisernica brac bugarija and berde, accordion, lively traditional folk rhythm, Balkan folk singing, live acoustic",
+    bpm: [112, 126],
+    avoid: "synthesizer, electronic drums, edm, trap, pop production, piano ballad",
+    hint: "narodski, kao tamburaši na svadbi, jednostavne rime",
+  },
+  "Dječja pjesmica": {
+    sound: "cheerful children's song, xylophone, ukulele, glockenspiel, hand claps, playful bouncy rhythm, simple sing-along melody, bright friendly vocal",
+    bpm: [100, 116],
+    avoid: "dark, aggressive, heavy drums, sad, adult romance",
+    hint: "jednostavno, razigrano, kratke riječi koje dijete može pjevati",
+  },
+  "Moderni Jingle": {
+    sound: "catchy modern radio jingle, punchy synth pop, bright synth lead, tight electronic drums, snappy bass, energetic commercial hook",
+    bpm: [112, 124],
+    avoid: "slow ballad, folk, acoustic only, sad",
+    hint: "kratko, udarno, refren koji se odmah pamti",
+  },
+};
+
+const genreOf = (style?: string | null) => (style ? GENRES[style] : undefined);
+
 function brief(row: OrderRow) {
   const pkg = packageOfRow(row);
   return [
     `Prigoda: ${orDefault(row.occasion ?? "")}`,
     `Ime u pjesmi: ${row.recipient_name}`,
     `Stil glazbe koji je kupac odabrao: ${orDefault(row.music_style ?? "")}`,
+    genreOf(row.music_style)
+      ? `Zvuk je već zadan (${genreOf(row.music_style)!.sound}). Tekst neka paše tom stilu: ${genreOf(row.music_style)!.hint}. U "style" opiši samo vokal (spol, boja) i raspoloženje.`
+      : "",
     row.event_date ? `Datum proslave: ${formatDateHr(row.event_date)}` : "",
     pkg?.id === "pozivnica" ? "Vrsta: video pozivnica" : "",
     `\nPriča kupca (pitanja i odgovori):\n${cleanStory(row.story)}`,
@@ -153,7 +202,19 @@ export async function writeLyrics(row: OrderRow) {
     messages.push({ role: "assistant", content: out.raw }, { role: "user", content: `Tekst je pregust za pjevanje. Ispravi:\n- ${problems.join("\n- ")}\nVrati cijeli JSON ponovno.` });
     out = await ask(messages).catch(() => out);
   }
-  return clean(out.parsed);
+  return withGenre(clean(out.parsed), row.music_style);
+}
+
+/** Puts the chosen genre's fixed sound in front of Claude's vocal/mood words and keeps the tempo in its range. */
+export function withGenre<T extends { style: string; bpm: number }>(out: T, musicStyle?: string | null): T & { negative?: string } {
+  const g = genreOf(musicStyle);
+  if (!g) return out;
+  return {
+    ...out,
+    style: `${g.sound}, ${out.style}`.slice(0, 700),
+    bpm: Math.min(g.bpm[1], Math.max(g.bpm[0], out.bpm)),
+    negative: g.avoid,
+  };
 }
 
 async function ask(messages: Anthropic.Beta.BetaMessageParam[]) {
@@ -187,7 +248,7 @@ function clean(out: Lyrics) {
   return {
     title: out.title.trim().slice(0, 120),
     style: out.style.trim().slice(0, 600),
-    bpm: Math.min(126, Math.max(72, Math.round(out.bpm) || 100)),
+    bpm: Math.min(126, Math.max(66, Math.round(out.bpm) || 100)),
     key: /^[A-G][#b]? (major|minor)$/i.test(out.key.trim()) ? out.key.trim() : "",
     preview_lyrics: out.preview_lyrics.trim(),
     rest_lyrics: out.rest_lyrics.trim(),
@@ -222,7 +283,7 @@ const base = (uuid: string, webhookURL: string, gen: GenState) => ({
   taskUUID: uuid,
   model: MODEL(),
   positivePrompt: `${gen.style || "Warm Croatian pop"}, ${VOCAL_STYLE}`,
-  negativePrompt: NEGATIVE,
+  negativePrompt: gen.negative ? `${NEGATIVE}, ${gen.negative}` : NEGATIVE,
   seed: gen.seed,
   outputType: "URL",
   outputFormat: "MP3",

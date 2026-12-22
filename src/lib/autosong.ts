@@ -80,7 +80,9 @@ export const followFull = (orderId: string) => follow(orderId, async (r) => (awa
 
 /** What the waiting page shows. */
 export type PreviewState =
-  | { stage: "tekst" | "glazba"; seconds: number }
+  | { stage: "tekst"; seconds: number }
+  /** While the music is made, the waiting page already shows the title and chorus to read along. */
+  | { stage: "glazba"; seconds: number; title?: string; lyrics?: string }
   | { stage: "gotovo"; url: string }
   | { stage: "rucno" }
   | { stage: "none" };
@@ -100,15 +102,16 @@ export async function advancePreview(row: OrderRow): Promise<PreviewState> {
     return { stage: "tekst", seconds: Math.round(ageS(gen.at)) };
   }
 
+  const words = { title: gen.title, lyrics: gen.preview_lyrics?.replace(/^\s*\[[^\]]*\]\s*$/gm, "").trim() };
   const task = gen.preview;
-  if (!task) return { stage: "glazba", seconds: 0 };
+  if (!task) return { stage: "glazba", seconds: 0, ...words };
   const r = await taskResult(task.uuid);
   if (r.state === "running") {
     if (ageS(task.at) > MUSIC_TIMEOUT_S) {
       await toManual(row, "glazba nije stigla na vrijeme");
       return { stage: "rucno" };
     }
-    return { stage: "glazba", seconds: Math.round(ageS(task.at)) };
+    return { stage: "glazba", seconds: Math.round(ageS(task.at)), ...words };
   }
   if (r.state === "failed") {
     await toManual(row, `Runware: ${r.error}`);

@@ -67,7 +67,7 @@ export function SaleBanner() {
       >
         <span className="flex items-center gap-2">
           <span className="rotate-[-4deg] rounded-md bg-amber px-1.5 py-1 font-display text-sm font-extrabold leading-none text-ink">
-            {priced ? `2 za ${formatPrice(duo.price)}` : "Akcija"}
+            {priced ? `2 za ${formatPrice(duo.price)}` : "Popust"}
           </span>
           <span className="text-sm leading-tight">
             <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-amber">
@@ -88,7 +88,7 @@ export function SaleBanner() {
               </span>
             ) : (
               <span className="font-semibold">
-                Poslušaj svoju pjesmu besplatno
+                Sve pjesme po blagdanskoj cijeni
               </span>
             )}
           </span>

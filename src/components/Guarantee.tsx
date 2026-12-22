@@ -1,7 +1,7 @@
-import { ArrowRight, Headphones, HeartHandshake, PencilLine } from "lucide-react";
+import { ArrowRight, Headphones, HeartHandshake, Zap } from "lucide-react";
 import { siteConfig } from "@/config/site";
 
-/** "Nothing to lose" block before the FAQ: free preview, free fixes, money back. */
+/** "Nothing to lose" block before the FAQ: free preview, fast delivery, money back. */
 export function Guarantee() {
   const g = siteConfig.guarantee;
   const pv = siteConfig.preview;
@@ -9,7 +9,7 @@ export function Guarantee() {
     ...(pv.enabled
       ? [{ icon: Headphones, title: "Prvo poslušaš", text: `Prvih ${pv.seconds} sekundi pjesme šaljemo besplatno. Plaćaš tek ako ti se svidi.` }]
       : []),
-    { icon: PencilLine, title: "Ispravke su besplatne", text: "Krivo ime, fora koja fali ili drugi stil? Javi nam i ispravimo." },
+    { icon: Zap, title: "Stiže za par minuta", text: "Platiš i cijela pjesma ti stiže na e-mail par minuta kasnije, kao nastavak pregleda." },
     { icon: HeartHandshake, title: g.title, text: `Ako ih pjesma ne dirne, javi nam se unutar ${g.days} dana od isporuke i vraćamo cijeli iznos.` },
   ];
   return (

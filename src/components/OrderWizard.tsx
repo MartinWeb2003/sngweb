@@ -534,8 +534,15 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
                 )}
                 <div className="flex items-center gap-3">
                   {step > 1 && (
-                    <button type="button" onClick={back} className="inline-flex min-h-12 items-center gap-1.5 rounded-full border border-line px-4 font-semibold hover:border-ink/30">
-                      <ArrowLeft className="size-4" /> Natrag
+                    <button
+                      type="button"
+                      onClick={back}
+                      aria-label="Natrag"
+                      className={`inline-flex min-h-12 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line font-semibold hover:border-ink/30 ${
+                        step === STEPS ? "w-12 sm:w-auto sm:px-4" : "px-4"
+                      }`}
+                    >
+                      <ArrowLeft className="size-4" /> <span className={step === STEPS ? "hidden sm:inline" : ""}>Natrag</span>
                     </button>
                   )}
                   <button
@@ -553,7 +560,9 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
                       </>
                     ) : previewOn ? (
                       <>
-                        <Headphones className="size-5" /> {autoOn ? "Poslušaj svoju pjesmu besplatno" : "Pošalji mi besplatan pregled"}
+                        <Headphones className="size-5 shrink-0" />
+                        <span className="whitespace-nowrap sm:hidden">{autoOn ? "Poslušaj besplatno" : "Pošalji mi pregled"}</span>
+                        <span className="hidden whitespace-nowrap sm:inline">{autoOn ? "Poslušaj svoju pjesmu besplatno" : "Pošalji mi besplatan pregled"}</span>
                       </>
                     ) : (
                       <>
@@ -649,9 +658,9 @@ function Text(props: {
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="mb-2 flex items-baseline justify-between gap-3">
+      <label htmlFor={id} className="mb-2 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
         <span className="font-display text-base font-bold">{props.label}</span>
-        {props.hint && <span className="text-right text-xs text-ink-soft">{props.hint}</span>}
+        {props.hint && <span className="text-xs text-ink-soft sm:text-right">{props.hint}</span>}
       </label>
       <input
         id={id}
@@ -700,7 +709,7 @@ function Sent({ done, name, preview, onRestart }: { done: Done; name: string; pr
             {[
               "Poslušaš pregled na svom mobitelu.",
               "Sviđa ti se? Platiš jednim klikom i cijela pjesma stiže na mail.",
-              "Nešto bi promijenio/la? Odgovoriš na mail, ispravke su besplatne.",
+              "Pjesma ti stiže na isti e-mail, spremna za slanje.",
             ].map((t, i) => (
               <li key={t} className="flex gap-3">
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-coral font-bold text-white">{i + 1}</span>

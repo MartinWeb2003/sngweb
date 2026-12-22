@@ -23,12 +23,15 @@ export function OfferPicker({
   payBase,
   note,
   pdf,
+  sale,
 }: {
   offers: Package[];
   initial: PackageId;
   payBase: string;
   note: string;
   pdf?: PdfAddon | null;
+  /** Holiday sale label while it runs: struck-through prices and a strip above the packages. */
+  sale?: { name: string; endsLabel: string } | null;
 }) {
   const [sel, setSel] = useState<PackageId>(offers.some((o) => o.id === initial) ? initial : offers[0].id);
   const [pdfOn, setPdfOn] = useState(false);
@@ -39,6 +42,14 @@ export function OfferPicker({
 
   return (
     <div>
+      {sale && (
+        <p className="mb-4 flex items-center justify-center gap-2 rounded-2xl bg-night px-4 py-2.5 text-center text-sm font-semibold text-white">
+          <span aria-hidden="true">🎄</span>
+          <span>
+            <span className="text-amber">{sale.name}</span> do {sale.endsLabel}
+          </span>
+        </p>
+      )}
       {offers.length > 1 && (
         <div role="radiogroup" aria-label="Paket" className="grid gap-2.5">
           {offers.map((o) => {
@@ -64,7 +75,12 @@ export function OfferPicker({
                     <span className="text-xs text-ink-soft">{o.short}</span>
                   </span>
                   <span className="text-right">
-                    {o.was && <s className="block text-xs text-ink-soft">{formatPrice(o.was)}</s>}
+                    {o.was && (
+                      <span className="flex items-center justify-end gap-1.5 text-xs">
+                        <span className="rounded bg-amber px-1 font-bold text-ink">−{Math.round((1 - o.price / o.was) * 100)} %</span>
+                        <s className="text-ink-soft">{formatPrice(o.was)}</s>
+                      </span>
+                    )}
                     <b className={`font-display text-xl ${on ? "text-coral" : ""}`}>{formatPrice(o.price)}</b>
                   </span>
                 </span>
