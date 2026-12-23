@@ -293,8 +293,7 @@ export function previewLyrics(gen: GenState) {
 }
 
 /** Starts the preview (chorus + first verse, no intro). Returns the task id, or throws with Runware's message. */
-export async function submitPreview(gen: GenState, webhookURL: string) {
-  const uuid = crypto.randomUUID();
+export async function submitPreview(gen: GenState, webhookURL: string, uuid: string = crypto.randomUUID()) {
   const { errors } = await runware([
     { ...base(uuid, webhookURL, gen, true), duration: gen.preview_seconds ?? previewSeconds(gen), settings: settings(gen, previewLyrics(gen)) },
   ]);
@@ -312,8 +311,7 @@ export const fullSeconds = (row: OrderRow) => {
  * Extends the stored preview into the full song: the first seconds are kept as they are, the rest is written
  * from where the preview ends, with the whole lyrics as context.
  */
-export async function submitFull(row: OrderRow, gen: GenState, webhookURL: string) {
-  const uuid = crypto.randomUUID();
+export async function submitFull(row: OrderRow, gen: GenState, webhookURL: string, uuid: string = crypto.randomUUID()) {
   const mini = packageOfRow(row)?.id === "mini";
   // A short instrumental bar at the join, so the first new line is not sung over the seam (it got swallowed there).
   const lyrics = `${gen.voice ? previewLyrics(gen) : gen.preview_lyrics}\n\n[instrumental]\n\n${mini ? gen.mini_rest_lyrics || gen.rest_lyrics : gen.rest_lyrics}`;
@@ -335,6 +333,8 @@ export async function submitFull(row: OrderRow, gen: GenState, webhookURL: strin
 export async function taskResult(uuid: string): Promise<{ state: "running" } | { state: "done"; url: string; cost?: number } | { state: "failed"; error: string }> {
   const { data, errors } = await runware([{ taskType: "getResponse", taskUUID: uuid }]);
   const err = errors.find((e) => !e.taskUUID || e.taskUUID === uuid);
+  // Runware itself is briefly unreachable: that says nothing about the song, ask again later.
+  if (err?.message?.startsWith("HTTP 5")) return { state: "running" };
   if (err) return { state: "failed", error: err.message || err.code || "runware error" };
   const item = data.find((d) => d.taskUUID === uuid && d.audioURL);
   return item?.audioURL ? { state: "done", url: item.audioURL, cost: item.cost } : { state: "running" };

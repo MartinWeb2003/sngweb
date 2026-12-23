@@ -1,7 +1,7 @@
 import "server-only";
 import { siteConfig } from "@/config/site";
 import { hasLyricsPdf } from "@/config/packages";
-import { getOrder, keepFile, patchOrder, type GenState, type OrderRow } from "./db";
+import { getOrder, keepFile, patchOrder, type GenState, type GenTask, type OrderRow } from "./db";
 import { genFailedOwnerEmail, songOwnerEmail, songReadyEmail } from "./email";
 import { cancelMails, ownerAddress, sendMail } from "./mail";
 import { sendPreviewMails } from "./preview-mail";
@@ -27,6 +27,14 @@ const ageS = (iso?: string) => (iso ? (Date.now() - new Date(iso).getTime()) / 1
 /** Lyrics should take under a minute; music ~15 to 60 s plus queue. Past these, give up and hand over. */
 const LYRICS_TIMEOUT_S = 150;
 const MUSIC_TIMEOUT_S = 6 * 60;
+/**
+ * Runware now and then fails a job or never finishes it, and the same job works on the next try. Songs normally take
+ * 10 to 40 s, so after this long (or on an error) it is sent again, at most MAX_RETRIES times.
+ */
+const STUCK_S = 75;
+const MAX_RETRIES = 2;
+/** A task sent this recently may not be known to Runware yet, so its errors don't count. */
+const FRESH_S = 8;
 
 const webhookUrl = (id: string) => `${siteConfig.siteUrl}/api/pjesma/runware?id=${encodeURIComponent(id)}&t=${signPay(id)}`;
 
@@ -43,6 +51,42 @@ async function toManual(row: OrderRow, reason: string) {
   if (updated) await sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...genFailedOwnerEmail(updated, "pregled", reason) });
 }
 
+/** How a song's task is doing. An earlier task that finishes late counts too. */
+async function songResult(task: GenTask) {
+  const r = await taskResult(task.uuid);
+  if (r.state === "done") return r;
+  for (const uuid of task.old ?? []) {
+    const late = await taskResult(uuid);
+    if (late.state === "done") return late;
+  }
+  return r.state === "failed" && ageS(task.at) < FRESH_S ? ({ state: "running" } as const) : r;
+}
+
+/**
+ * Sends a failed or stuck song to Runware again. The page, the webhook and follow() may all notice at the same moment:
+ * the update only succeeds for the first one, which then does the sending. False when the tries are used up.
+ */
+async function retry(row: OrderRow, kind: "preview" | "full", reason: string): Promise<boolean> {
+  const gen = row.gen!;
+  const task = gen[kind]!;
+  const old = task.old ?? [];
+  if (old.length >= MAX_RETRIES) return false;
+  const next: GenTask = { uuid: crypto.randomUUID(), at: now(), status: "running", old: [...old, task.uuid] };
+  const where = `gen->${kind}->>uuid=eq.${task.uuid}&${kind === "preview" ? "preview_url" : "song_url"}=is.null`;
+  const won = await saveGen(row, { ...gen, [kind]: next }, {}, where);
+  if (!won) return true; // someone else is already on it
+  console.warn(`[gen] ${row.id} ${kind} retry ${next.old!.length}: ${reason}`);
+  const hook = webhookUrl(row.id);
+  // If this fails too, the next check sees it and uses the next try.
+  await (kind === "preview" ? submitPreview(gen, hook, next.uuid) : submitFull(row, gen, hook, next.uuid)).catch((e) =>
+    console.error(`[gen] ${row.id} ${kind} retry not accepted:`, e instanceof Error ? e.message : e),
+  );
+  return true;
+}
+
+/** Starting a song: a second go after a moment when Runware doesn't accept it. */
+const twice = (start: () => Promise<string>) => start().catch(() => sleep(3000).then(start));
+
 /** Right after a preview order is saved: write the lyrics, then start the preview at Runware. */
 export async function startPreview(orderId: string) {
   let row = await getOrder(orderId);
@@ -53,7 +97,8 @@ export async function startPreview(orderId: string) {
     const lyrics = await writeLyrics(row, seed);
     const gen: GenState = { ...lyrics, seed, stage: "glazba", at: now() };
     gen.preview_seconds = previewSeconds(gen);
-    const uuid = await submitPreview(gen, webhookUrl(row.id));
+    const id = row.id;
+    const uuid = await twice(() => submitPreview(gen, webhookUrl(id)));
     await saveGen(row, { ...gen, preview: { uuid, at: now(), status: "running" } });
   } catch (e) {
     await toManual(row, e instanceof Error ? e.message : String(e));
@@ -106,15 +151,18 @@ export async function advancePreview(row: OrderRow): Promise<PreviewState> {
   const words = { title: gen.title, lyrics: gen.preview_lyrics?.replace(/^\s*\[[^\]]*\]\s*$/gm, "").trim() };
   const task = gen.preview;
   if (!task) return { stage: "glazba", seconds: 0, ...words };
-  const r = await taskResult(task.uuid);
+  const r = await songResult(task);
+  const making: PreviewState = { stage: "glazba", seconds: Math.round(ageS(task.at)), ...words };
   if (r.state === "running") {
+    if (ageS(task.at) > STUCK_S && (await retry(row, "preview", "zapelo"))) return making;
     if (ageS(task.at) > MUSIC_TIMEOUT_S) {
       await toManual(row, "glazba nije stigla na vrijeme");
       return { stage: "rucno" };
     }
-    return { stage: "glazba", seconds: Math.round(ageS(task.at)), ...words };
+    return making;
   }
   if (r.state === "failed") {
+    if (await retry(row, "preview", r.error)) return making;
     await toManual(row, `Runware: ${r.error}`);
     return { stage: "rucno" };
   }
@@ -140,7 +188,7 @@ export const autoFullPossible = (row: OrderRow) =>
 export async function startFull(row: OrderRow): Promise<boolean> {
   const gen = row.gen!;
   try {
-    const uuid = await submitFull(row, gen, webhookUrl(row.id));
+    const uuid = await twice(() => submitFull(row, gen, webhookUrl(row.id)));
     await saveGen(row, { ...gen, full: { uuid, at: now(), status: "running" } });
     return true;
   } catch (e) {
@@ -163,12 +211,14 @@ export async function advanceFull(row: OrderRow): Promise<SongState> {
   if (task.status === "failed") return { stage: "failed" };
 
   const fail = async (reason: string) => {
-    const updated = await saveGen(row, { ...gen, full: { ...task, status: "failed", error: reason } }, {}, "song_url=is.null");
+    const updated = await saveGen(row, { ...gen, full: { ...task, status: "failed", error: reason } }, {}, "song_url=is.null&gen->full->>status=neq.failed");
     if (updated) await sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...genFailedOwnerEmail(updated, "pjesma", reason) });
     return { stage: "failed" } as const;
   };
 
-  const r = await taskResult(task.uuid);
+  const r = await songResult(task);
+  const stuck = r.state === "running" && ageS(task.at) > STUCK_S;
+  if ((stuck || r.state === "failed") && (await retry(row, "full", r.state === "failed" ? r.error : "zapelo"))) return { stage: "running" };
   if (r.state === "running") return ageS(task.at) > MUSIC_TIMEOUT_S ? fail("pjesma nije stigla na vrijeme") : { stage: "running" };
   if (r.state === "failed") return fail(`Runware: ${r.error}`);
 

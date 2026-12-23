@@ -61,6 +61,8 @@ export interface GenTask {
   at: string;
   status: "running" | "done" | "failed";
   error?: string;
+  /** Earlier tasks for the same song that failed or got stuck; a late one that still finishes is used. */
+  old?: string[];
 }
 
 /** Automatic song state (orders.gen, from 008_preview.sql). See lib/songgen.ts. */
