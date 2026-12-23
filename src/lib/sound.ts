@@ -28,6 +28,8 @@ export interface Voice {
   sound: string;
   /** Styles the voice suits; missing = any style except children's songs. */
   styles?: string[];
+  /** Never offered when the song is, or may become, a ballad. */
+  noBallads?: boolean;
 }
 
 export const PRODUCTIONS: Record<string, Production[]> = {
@@ -336,7 +338,7 @@ export const VOICES: Voice[] = [
   { id: "z-dubok-alt", g: "f", sound: "a mature woman with a dark, smoky low alto, unhurried and full of life experience" },
   { id: "z-snazan-belt", g: "f", sound: "a powerful female belter with a big chest voice, bright edge and long soaring high notes" },
   { id: "z-saptav", g: "f", sound: "a young woman with a breathy, close-miked whispery soprano, fragile and intimate" },
-  { id: "z-hrapav-rock", g: "f", sound: "a raspy female rock singer with grit, cracks and attitude in her voice" },
+  { id: "z-hrapav-rock", g: "f", noBallads: true, sound: "a raspy female rock singer with grit, cracks and attitude in her voice" },
   { id: "z-kristal", g: "f", sound: "a crystal-clear high female soprano, light, agile and pure, almost without vibrato" },
   { id: "z-soul", g: "f", sound: "a rich soulful female mezzo with melismatic runs, deep vibrato and gospel fire" },
   { id: "z-narodni", g: "f", styles: [FOLK, "Veselo i zabavno"], sound: "a full-throated Balkan folk woman with ornamented phrasing, trills and an open, piercing tone" },
@@ -427,8 +429,10 @@ export function shortlist(seed: number, o: { style?: string | null; occasion?: s
     ? sample(r, PRODUCTIONS[style], 3)
     : sample(r, ["Veselo i zabavno", "Emotivna balada", "Pop / Zabavno", FOLK], 4).map((s) => pick(r, PRODUCTIONS[s]));
 
+  // Without a chosen style a ballad is always among the productions, so it counts as a possible ballad too.
+  const ballad = custom ? /balad/i.test(custom) : !style || style === "Emotivna balada";
   const adult = ["Veselo i zabavno", "Emotivna balada", "Pop / Zabavno", FOLK];
-  const fits = VOICES.filter((v) => (style === KIDS ? v.styles?.includes(KIDS) : !v.styles || (style ? v.styles.includes(style) : adult.some((s) => v.styles!.includes(s)))));
+  const fits = VOICES.filter((v) => !(ballad && v.noBallads) && (style === KIDS ? v.styles?.includes(KIDS) : !v.styles || (style ? v.styles.includes(style) : adult.some((s) => v.styles!.includes(s)))));
   const g = wantedVoice(o.story);
   let voices: Voice[];
   if (g) voices = sample(r, fits.filter((v) => v.g === g), 3);
