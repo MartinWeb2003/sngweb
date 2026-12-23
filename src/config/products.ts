@@ -91,13 +91,13 @@ export const prigodaPresets: Record<string, PreselectDetail> = {
   pitalica: byId("kumstvo"),
   tvrtke: byId("tvrtke"),
   ljubav: byId("ljubav"),
-  ostalo: { occasion: "Ostalo", video: true },
+  ostalo: { video: true },
   // Recipient ads (one ad per person): open the wizard with "Za koga" already picked.
   mama: { who: "Mama" },
   tata: { who: "Tata" },
   suprug: { who: "Suprug" },
   supruga: { who: "Supruga" },
-  dijete: { who: "Kći" },
+  dijete: {}, // daughter or son: the buyer types it
   baka: { who: "Baka" },
   djed: { who: "Djed" },
 };

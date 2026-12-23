@@ -59,6 +59,12 @@ const LYRICS_SCHEMA = {
       description:
         "One or two sentences in English for the music model (max 300 characters): how THIS song should move and feel, from the story (how the chorus and verse differ, where it lifts, one unusual musical detail). The singer is there from the first beat, so never describe an opening, an intro or instruments before the voice. Everything is sung: no spoken or half-spoken lines, no sound effects or laughter. Don't repeat the production or the singer. Never use the words warm, tender, heartfelt, gentle or joyful.",
     },
+    custom_sound: {
+      type: "string",
+      description:
+        "Only when the message says the buyer typed their OWN style, otherwise an empty string: 2 sentences in English describing exactly that style for the music model (genre, instruments, groove, mix). If they named an artist or song, describe the sound in general terms and never write the name.",
+    },
+    custom_bpm: { type: "integer", description: "Typical tempo of the buyer's own style, 0 when there is none." },
     preview_lyrics: {
       type: "string",
       description:
@@ -70,7 +76,7 @@ const LYRICS_SCHEMA = {
     },
     mini_rest_lyrics: { type: "string", description: "Short ending for a 75 s version, after the first chorus and verse: the [chorus] again and an [outro] line." },
   },
-  required: ["title", "production", "voice", "arrangement", "preview_lyrics", "rest_lyrics", "mini_rest_lyrics"],
+  required: ["title", "production", "voice", "arrangement", "custom_sound", "custom_bpm", "preview_lyrics", "rest_lyrics", "mini_rest_lyrics"],
   additionalProperties: false,
 } as const;
 
@@ -149,6 +155,7 @@ function brief(row: OrderRow, list: Shortlist) {
     row.event_date ? `Datum proslave: ${formatDateHr(row.event_date)}` : "",
     pkg?.id === "pozivnica" ? "Vrsta: video pozivnica" : "",
     `\nPriča kupca (pitanja i odgovori):\n${cleanStory(row.story)}`,
+    list.custom ? `\nKupac je sam upisao stil glazbe: "${list.custom}". Opiši točno taj stil u custom_sound i custom_bpm, a produkciju s popisa odaberi samo kao najbližu po tempu.` : "",
     `\nProdukcije (odaberi jednu, vrati njezin id):\n${list.productions.map((p) => `- ${p.id}: paše za: ${p.fits}. Zvuk: ${p.sound}`).join("\n")}`,
     `\nPjevači (odaberi jednog, vrati njegov id):\n${list.voices.map((v) => `- ${v.id}: ${v.sound}`).join("\n")}`,
     `\nOblik za ovu pjesmu:\n- ${list.shape}\n- ${list.angle}`,
@@ -195,6 +202,8 @@ interface Lyrics {
   production: string;
   voice: string;
   arrangement: string;
+  custom_sound?: string;
+  custom_bpm?: number;
   preview_lyrics: string;
   rest_lyrics: string;
   mini_rest_lyrics: string;

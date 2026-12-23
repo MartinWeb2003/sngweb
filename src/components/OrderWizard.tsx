@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Headphones, HeartHandshake, Loader2, RefreshCw, Zap } from "lucide-react";
-import { formatPrice, musicStyles, occasions, recipientLine, siteConfig } from "@/config/site";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Headphones, HeartHandshake, Loader2, Plus, RefreshCw, Zap } from "lucide-react";
+import { formatPrice, occasionCategory, occasions, recipientLine, siteConfig, topOccasions, topStyles } from "@/config/site";
 import { DEFAULT_PACKAGE, packageById, type PackageId } from "@/config/packages";
 import { prigodaPresets, PRIGODA_PARAM } from "@/config/products";
-import { EVENTS, INVITE_QUESTIONS, questionsFor, RECIPIENTS, VOICES, pronouns } from "@/config/questions";
+import { INVITE_QUESTIONS, questionsFor, recipientFrom, VOICES, pronouns } from "@/config/questions";
 import { testimonials } from "@/config/testimonials";
 import { PackagePicker } from "./PackagePicker";
 import { track } from "@/lib/analytics";
@@ -20,6 +20,8 @@ import type { OrderPayload, OrderResponse, PreselectDetail } from "@/types/order
 /** Screens: 1 who, 2 kind, 3 question, 4 question (+ date), 5 package (manual preview only), 6 e-mail. */
 const ALL_STEPS = 6;
 const INVITE_OCCASION = occasions.find((o) => o.startsWith("Pozivnica")) ?? "";
+/** "Pozivnica za krštenje" typed under Ostalo is an invitation order too. */
+const isInvite = (occasion: string) => /pozivnic/i.test(occasion);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 interface Props {
@@ -31,7 +33,7 @@ interface Props {
 }
 
 interface State {
-  who: string; // recipient chip, or event type for invitations
+  who: string; // who it is for, or the event for invitations, as typed
   name: string;
   occasion: string;
   style: string;
@@ -86,11 +88,12 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
   const [sending, setSending] = useState<"preview" | "pay" | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [redirect, setRedirect] = useState<{ url: string; total: number; online: boolean } | null>(null);
+  const [contact, setContact] = useState(false); // name and phone on the last screen, folded away at first
   const cardRef = useRef<HTMLDivElement>(null);
   const startedRef = useRef(false);
 
-  const invite = s.pkg === "pozivnica" || s.occasion === INVITE_OCCASION;
-  const recipient = RECIPIENTS.find((r) => r.id === s.who);
+  const invite = s.pkg === "pozivnica" || isInvite(s.occasion);
+  const recipient = recipientFrom(s.who);
   const p = pronouns(recipient?.g ?? "pl");
   const [list1, list2] = invite ? [[INVITE_QUESTIONS[0]], [INVITE_QUESTIONS[1]]] : questionsFor(recipient?.rel ?? "prijatelj", recipient?.g ?? "pl");
   const q1 = list1[s.q[0] % list1.length];
@@ -219,7 +222,7 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
 
   const story = () =>
     [
-      !invite && s.who ? `Za: ${s.who}` : invite && s.who ? `Proslava: ${s.who}` : "",
+      s.who.trim() ? `${invite ? "Proslava" : "Za"}: ${s.who.trim()}` : "",
       s.voice && s.voice !== "Svejedno" ? `Glas: ${s.voice}` : "",
       `${q1}\n${s.a1.trim()}`,
       s.a2.trim() ? `${q2}\n${s.a2.trim()}` : "",
@@ -236,9 +239,9 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
       package: s.pkg,
       video: pkg.video,
       express: pkg.express,
-      occasion: s.occasion,
+      occasion: s.occasion.trim(),
       recipientName: s.name.trim(),
-      musicStyle: s.style,
+      musicStyle: s.style.trim(),
       storyDetails: story(),
       eventDate: s.date || undefined,
       customerName: s.customerName.trim(),
@@ -262,7 +265,7 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
       if (!data.ok) return setErr(data.error + (data.fields ? ` ${Object.values(data.fields).filter(Boolean).join(" ")}` : ""));
       if (data.total > 0) {
         // Same event ids as the server's Conversions API copies, so Meta counts each once.
-        const params = { value: data.total, currency: "EUR", content_type: "product", content_ids: [s.pkg], content_category: s.occasion || "Ostalo", num_items: 1 };
+        const params = { value: data.total, currency: "EUR", content_type: "product", content_ids: [s.pkg], content_category: occasionCategory(s.occasion), num_items: 1 };
         trackEvent("InitiateCheckout", params, { eventId: orderEventId("ic", data.orderId) });
         trackEvent("Lead", params, { eventId: orderEventId("lead", data.orderId) });
       }
@@ -380,7 +383,13 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
                     <Title sub={invite ? "Složit ćemo pozivnicu koju gosti neće preskočiti." : "Krenimo od osnova."}>
                       {invite ? "Čija je proslava?" : "Za koga je pjesma?"}
                     </Title>
-                    <Chips options={invite ? [...EVENTS] : RECIPIENTS.map((r) => r.id)} value={s.who} onChange={(v) => set("who", v)} label={invite ? "Proslava" : "Za koga"} />
+                    <Text
+                      label={invite ? "Koja je proslava?" : "Tko ti je ta osoba?"}
+                      value={s.who}
+                      onChange={(v) => set("who", v)}
+                      placeholder={invite ? "npr. krštenje, ili 18. rođendan" : "npr. mama, ili najbolja prijateljica"}
+                      max={60}
+                    />
                     <Text
                       label={invite ? "Ime slavljenika (ili oba imena)" : "Kako se zove?"}
                       hint="Ako se ime čita neobično, napiši kako se izgovara."
@@ -396,17 +405,20 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
                 {scr(step) === 2 && (
                   <>
                     <Title sub="Sve je neobavezno. Ako ne odabereš, biramo ono što najbolje paše.">Kakva pjesma?</Title>
-                    <Chips
+                    <Options
                       label="Povod"
-                      options={[...occasions]}
+                      options={topOccasions}
+                      other="npr. svadba, krštenje, odlazak u mirovinu"
                       value={s.occasion}
                       onChange={(v) => {
+                        // An invitation landing page keeps its package; elsewhere it follows what is typed.
+                        if (isInvite(v)) set("pkg", "pozivnica");
+                        else if (isInvite(s.occasion) && defaultPackage !== "pozivnica") set("pkg", defaultPackage ?? DEFAULT_PACKAGE);
                         set("occasion", v);
-                        if (v === INVITE_OCCASION) set("pkg", "pozivnica");
                       }}
                     />
-                    <Chips label="Stil glazbe" options={[...musicStyles]} value={s.style} onChange={(v) => set("style", v)} />
-                    <Chips label="Glas" options={[...VOICES]} value={s.voice} onChange={(v) => set("voice", v)} />
+                    <Options label="Stil glazbe" options={topStyles} other="npr. rock, tamburaši, dječja pjesmica" value={s.style} onChange={(v) => set("style", v)} />
+                    <Options label="Glas" options={[...VOICES]} value={s.voice} onChange={(v) => set("voice", v)} />
                   </>
                 )}
 
@@ -486,10 +498,16 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
                       autoComplete="email"
                       autoFocus
                     />
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Text label="Tvoje ime (neobavezno)" value={s.customerName} onChange={(v) => set("customerName", v)} autoComplete="name" max={80} />
-                      <Text label="Mobitel (neobavezno)" type="tel" value={s.phone} onChange={(v) => set("phone", v)} placeholder="091 234 5678" autoComplete="tel" />
-                    </div>
+                    {contact || s.customerName || s.phone ? (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Text label="Tvoje ime (neobavezno)" value={s.customerName} onChange={(v) => set("customerName", v)} autoComplete="name" max={80} />
+                        <Text label="Mobitel (neobavezno)" type="tel" value={s.phone} onChange={(v) => set("phone", v)} placeholder="091 234 5678" autoComplete="tel" />
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => setContact(true)} className="-mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-coral-dark underline underline-offset-4">
+                        <Plus className="size-4" /> Dodaj ime i mobitel (neobavezno)
+                      </button>
+                    )}
                     <ul className="space-y-1.5 text-sm">
                       {(previewOn
                         ? [`Prvih ${siteConfig.preview.seconds} sekundi čuješ besplatno, prije plaćanja`, autoOn ? `Pregled slušaš odmah, ${siteConfig.preview.eta}` : `Pregled stiže ${siteConfig.preview.eta}`, siteConfig.guarantee.title]
@@ -613,28 +631,48 @@ function Shuffle({ onClick }: { onClick: () => void }) {
   );
 }
 
-function Chips({ label, options, value, onChange }: { label: string; options: string[]; value: string; onChange: (v: string) => void }) {
+/** One choice per row. With `other`, the last row is "Ostalo", which opens a field for the buyer's own words. */
+function Options({ label, options, other, value, onChange }: { label: string; options: string[]; other?: string; value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const listed = options.includes(value);
+  const custom = !!other && !listed && (open || !!value);
+  const row = (text: string, on: boolean, onClick: () => void) => (
+    <button key={text} type="button" aria-pressed={on} onClick={onClick} className={`flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left text-base transition ${on ? "bg-cream font-semibold" : "hover:bg-cream/50"}`}>
+      {text}
+      <span className={`flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-coral bg-coral text-white" : "border-line"}`}>{on && <Check className="size-3" strokeWidth={4} />}</span>
+    </button>
+  );
   return (
     <fieldset>
-      <legend className="mb-2 font-display text-sm font-bold">{label}</legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map((o) => {
-          const on = value === o;
-          return (
-            <button
-              key={o}
-              type="button"
-              aria-pressed={on}
-              // Tapping the picked one again clears it (all chips are optional).
-              onClick={() => onChange(on ? "" : o)}
-              className={`inline-flex min-h-11 items-center rounded-full border-2 px-4 text-sm font-semibold transition ${
-                on ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink/30"
-              }`}
-            >
-              {o}
-            </button>
-          );
-        })}
+      <legend className="mb-2 font-display text-base font-bold">{label}</legend>
+      <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
+        {/* Tapping the picked row again clears it (everything here is optional). */}
+        {options.map((o) =>
+          row(o, value === o, () => {
+            setOpen(false);
+            onChange(value === o ? "" : o);
+          }),
+        )}
+        {other &&
+          row("Ostalo", custom, () => {
+            setOpen(!custom);
+            onChange("");
+          })}
+        {custom && (
+          <div className="bg-cream p-3">
+            <input
+              // Opened by a tap: straight to typing. Pre-filled from an ad link: leave the page where it is.
+              autoFocus={open}
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder={other}
+              maxLength={60}
+              autoComplete="off"
+              aria-label={`${label}, tvojim riječima`}
+              className={`${inputCls} bg-white`}
+            />
+          </div>
+        )}
       </div>
     </fieldset>
   );

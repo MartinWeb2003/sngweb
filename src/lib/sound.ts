@@ -405,6 +405,8 @@ export interface Shortlist {
   voices: Voice[];
   shape: string;
   angle: string;
+  /** The buyer typed a style of their own: Claude describes it, the production only lends tempo and key. */
+  custom?: string;
 }
 
 /** "Glas: Ženski glas" as the order form writes it into the story. */
@@ -416,7 +418,10 @@ export const wantedVoice = (story?: string | null): "f" | "m" | null => {
 /** Draws what Claude may choose from. The buyer's style and voice are always respected. */
 export function shortlist(seed: number, o: { style?: string | null; occasion?: string | null; story?: string | null }): Shortlist {
   const r = rng(seed);
-  const style = o.style && PRODUCTIONS[o.style] ? o.style : /jingle/i.test(o.occasion ?? "") ? "Moderni Jingle" : null;
+  const typed = o.style?.trim() ?? "";
+  const known = Object.keys(PRODUCTIONS).find((k) => k.toLowerCase() === typed.toLowerCase()) ?? (/dje[cč]j/i.test(typed) ? KIDS : undefined);
+  const custom = typed && !known ? typed : undefined;
+  const style = known ?? (!custom && /jingle|reklam/i.test(o.occasion ?? "") ? "Moderni Jingle" : null);
   // No style chosen: one production from each of the adult styles, so Claude can match the story's mood.
   const productions = style
     ? sample(r, PRODUCTIONS[style], 3)
@@ -432,7 +437,7 @@ export function shortlist(seed: number, o: { style?: string | null; occasion?: s
     const lead = r() < 0.5 ? "f" : "m";
     voices = [...sample(r, fits.filter((v) => v.g === lead || v.g === "x"), 2), ...sample(r, fits.filter((v) => v.g !== lead && v.g !== "x"), 1)];
   }
-  return { productions, voices, shape: pick(r, SHAPES), angle: pick(r, ANGLES) };
+  return { productions, voices, shape: pick(r, SHAPES), angle: pick(r, ANGLES), ...(custom && { custom }) };
 }
 
 export interface Sound {
@@ -448,19 +453,21 @@ export interface Sound {
 const BASE_AVOID = "mumbled lyrics, slurred words, robotic voice, spoken word, off-key singing, generic background music";
 
 /** The music prompt from Claude's pick (falls back to the first on the list when an id is unknown). */
-export function soundOf(seed: number, list: Shortlist, out: { production: string; voice: string; arrangement?: string }): Sound {
+export function soundOf(seed: number, list: Shortlist, out: { production: string; voice: string; arrangement?: string; custom_sound?: string; custom_bpm?: number }): Sound {
   const p = list.productions.find((x) => x.id === out.production) ?? list.productions[0];
   const v = list.voices.find((x) => x.id === out.voice) ?? list.voices[0];
   const r = rng(seed ^ 0x5bd1e995);
+  const own = list.custom ? out.custom_sound?.trim().slice(0, 600) : "";
+  const ownBpm = own && out.custom_bpm ? Math.min(170, Math.max(56, Math.round(out.custom_bpm))) : 0;
   const other = v.g === "f" ? "male lead vocal, " : v.g === "m" ? "female lead vocal, " : "";
   const lead = v.g === "f" ? "Female lead vocal" : v.g === "m" ? "Male lead vocal" : "Male and female lead vocals";
   return {
-    production: p.id,
+    production: own ? "vlastiti-stil" : p.id,
     voice: v.id,
-    style: `${p.sound} ${lead}: ${v.sound}. The singing is in Croatian, up front in the mix, every word intelligible. ${(out.arrangement ?? "").trim().slice(0, 400)}`.trim(),
-    negative: `${other}${p.avoid}, ${BASE_AVOID}`,
-    bpm: Math.round(p.bpm[0] + r() * (p.bpm[1] - p.bpm[0])),
+    style: `${own || p.sound} ${lead}: ${v.sound}. The singing is in Croatian, up front in the mix, every word intelligible. ${(out.arrangement ?? "").trim().slice(0, 400)}`.trim(),
+    negative: `${other}${own ? "" : `${p.avoid}, `}${BASE_AVOID}`,
+    bpm: ownBpm || Math.round(p.bpm[0] + r() * (p.bpm[1] - p.bpm[0])),
     key: pick(r, p.keys),
-    ...(p.meter && { meter: p.meter }),
+    ...(!own && p.meter && { meter: p.meter }),
   };
 }

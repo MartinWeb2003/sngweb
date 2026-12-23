@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { revolutPayUrl, siteConfig } from "@/config/site";
+import { occasionCategory, revolutPayUrl, siteConfig } from "@/config/site";
 import { customerEmail, ownerEmail, previewOwnerEmail, previewReceivedEmail, reminderEmail } from "@/lib/email";
 import { dbEnabled, insertOrder, saveReminderIds, type OrderTracking } from "@/lib/db";
 import { canCancelMails, cancelMails, scheduleMail, sendMail, ownerAddress } from "@/lib/mail";
@@ -177,7 +177,7 @@ export async function POST(req: Request) {
       value: total,
       content_type: "product",
       content_ids: [order.video ? "pjesma-video" : "pjesma"],
-      content_category: order.occasion || "Ostalo",
+      content_category: occasionCategory(order.occasion),
       num_items: 1,
     };
     const common = { sourceUrl: tracking.source_url ?? siteConfig.siteUrl, ctx, email: order.customerEmail, phone: order.customerPhone, customData };

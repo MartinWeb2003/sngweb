@@ -146,6 +146,16 @@ export const musicStyles = [
   "Moderni Jingle",
 ] as const;
 
+/**
+ * What the order form writes out; everything else is typed under "Ostalo". The three most picked in the orders
+ * (43 orders, 23 Dec 2026). After the holidays check whether "Blagdanska čestitka" still belongs here.
+ */
+export const topOccasions = ["Blagdanska čestitka", "Rođendan", "Godišnjica / Ljubav"];
+export const topStyles = ["Veselo i zabavno", "Emotivna balada", "Pop / Zabavno"];
+
+/** The occasion as we report it to Meta: only our own labels, never what a buyer typed. */
+export const occasionCategory = (o?: string | null) => ((occasions as readonly string[]).includes(o ?? "") ? o! : "Ostalo");
+
 /** True while the sale runs (active flag on and endsAt not passed). */
 export const saleOn = (now: Date = new Date()) =>
   siteConfig.sale.active && now.getTime() < new Date(siteConfig.sale.endsAt).getTime();

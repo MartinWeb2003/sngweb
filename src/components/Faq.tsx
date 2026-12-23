@@ -40,7 +40,7 @@ const getFaqs = () => {
   },
   {
     q: "Mogu li odabrati žanr?",
-    a: `Možeš. Biraš između stilova: ${musicStyles.join(", ")}. Ako ne odabereš, mi biramo ono što najbolje paše prigodi.`,
+    a: `Možeš. Biraš između stilova: ${musicStyles.join(", ")}, ili upišeš svoj. Ako ne odabereš, mi biramo ono što najbolje paše prigodi.`,
   },
   {
     q: "Kako se plaća?",

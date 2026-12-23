@@ -13,29 +13,32 @@ export interface Recipient {
   rel: Relation;
 }
 
-export const RECIPIENTS: Recipient[] = [
-  { id: "Mama", g: "f", rel: "roditelj" },
-  { id: "Tata", g: "m", rel: "roditelj" },
-  { id: "Supruga", g: "f", rel: "partner" },
-  { id: "Suprug", g: "m", rel: "partner" },
-  { id: "Cura", g: "f", rel: "partner" },
-  { id: "Dečko", g: "m", rel: "partner" },
-  { id: "Kći", g: "f", rel: "dijete" },
-  { id: "Sin", g: "m", rel: "dijete" },
-  { id: "Baka", g: "f", rel: "roditelj" },
-  { id: "Djed", g: "m", rel: "roditelj" },
-  { id: "Sestra", g: "f", rel: "prijatelj" },
-  { id: "Brat", g: "m", rel: "prijatelj" },
-  { id: "Prijateljica", g: "f", rel: "prijatelj" },
-  { id: "Prijatelj", g: "m", rel: "prijatelj" },
-  { id: "Kuma", g: "f", rel: "prijatelj" },
-  { id: "Kum", g: "m", rel: "prijatelj" },
-  { id: "Ekipa / kolege", g: "pl", rel: "prijatelj" },
-  { id: "Netko drugi", g: "pl", rel: "prijatelj" },
+/** Words people use for the recipient (without č ć š ž đ), so the questions can say "o njoj" or "o njemu". */
+const WORDS: [Gender, Relation, string][] = [
+  ["f", "partner", "supruga suprugu zena zenu zeni cura curu curi djevojka djevojku djevojci zarucnica zarucnicu ljubavnica"],
+  ["m", "partner", "suprug suprugu muz muza muzu decko decka decku momak momka zarucnik zarucnika"],
+  ["f", "roditelj", "mama mamu mami majka majku majci mater baka baku baki nona nonu nana nanu svekrva svekrvu punica punicu"],
+  ["m", "roditelj", "tata tatu tati otac oca ocu cale caca djed djeda djedu deda dida didu nono nonic svekar svekra punac punca"],
+  ["f", "dijete", "kci kcer kceri kcerka kcerku kcerkica curica curicu unuka unuku unucica"],
+  ["m", "dijete", "sin sina sinu sincic unuk unucic djecak djecaka beba bebu"],
+  ["f", "prijatelj", "sestra sestru sestri seka seku prijateljica prijateljicu prijateljici frendica frendicu kuma kumu kumi kolegica kolegicu sefica seficu teta tetu tetka uciteljica uciteljicu profesorica susjeda susjedu rodica rodicu necakinja necakinju sogorica nevjesta"],
+  ["m", "prijatelj", "brat brata bratu buraz prijatelj prijatelja prijatelju frend frenda kum kumu kolega kolegu sef sefa ujak ujaka stric strica tetak ucitelj profesor trener trenera susjed susjeda rodak rodaka necak necaka sogor zet"],
+  ["pl", "roditelj", "roditelji roditelje roditeljima"],
+  ["pl", "dijete", "djeca djecu blizanci blizance unuci unuke"],
+  ["pl", "prijatelj", "ekipa ekipu kolege kolegice prijatelji prijatelje prijateljice frendovi kumovi kumove obitelj mladenci"],
 ];
 
-/** Invitation orders ask about the event instead. */
-export const EVENTS = ["Krštenje", "Vjenčanje", "Rođendan", "Pričest / krizma", "Nešto drugo"] as const;
+const LOOKUP = new Map<string, Recipient>();
+for (const [g, rel, words] of WORDS) for (const id of words.split(" ")) if (!LOOKUP.has(id)) LOOKUP.set(id, { id, g, rel });
+
+/** Reads "za koga" as typed ("moja najbolja prijateljica") → who that is; undefined when no known word is in it. */
+export function recipientFrom(text: string): Recipient | undefined {
+  const words = text.toLowerCase().replace(/đ/g, "d").normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z]+/);
+  const found = words.map((w) => LOOKUP.get(w)).filter((r) => !!r);
+  // "mama i tata": two people.
+  if (found.length > 1 && words.includes("i")) return { ...found[0], g: "pl" };
+  return found[0];
+}
 
 export const VOICES = ["Ženski glas", "Muški glas", "Svejedno"] as const;
 

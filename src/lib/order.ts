@@ -1,4 +1,3 @@
-import { musicStyles, occasions } from "@/config/site";
 import { availablePackages, packageById, type PackageId } from "@/config/packages";
 import type { OrderLine, OrderPayload } from "@/types/order";
 
@@ -19,11 +18,10 @@ export type FieldErrors = Partial<Record<keyof OrderPayload, string>>;
 export function validateOrder(o: Partial<OrderPayload>): FieldErrors {
   const e: FieldErrors = {};
   if (!availablePackages().some((p) => p.id === o.package)) e.package = "Odaberi paket.";
-  if (o.occasion && !(occasions as readonly string[]).includes(o.occasion)) e.occasion = "Odaberi prigodu s popisa.";
+  if (o.occasion && o.occasion.length > 60) e.occasion = "Povod je predug (max 60 znakova).";
   if (!o.recipientName?.trim()) e.recipientName = "Upiši ime slavljenika ili primatelja.";
   else if (o.recipientName.length > 80) e.recipientName = "Ime je predugo.";
-  if (o.musicStyle && !(musicStyles as readonly string[]).includes(o.musicStyle))
-    e.musicStyle = "Odaberi stil s popisa.";
+  if (o.musicStyle && o.musicStyle.length > 60) e.musicStyle = "Stil glazbe je predug (max 60 znakova).";
   if (!o.storyDetails?.trim()) e.storyDetails = "Napiši barem nešto o osobi ili prigodi, može i jedna riječ.";
   else if (o.storyDetails.length > 3000) e.storyDetails = "Opis je predug (max 3000 znakova).";
   if (o.eventDate && !/^\d{4}-\d{2}-\d{2}$/.test(o.eventDate)) e.eventDate = "Neispravan datum.";

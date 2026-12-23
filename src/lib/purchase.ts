@@ -1,6 +1,6 @@
 import "server-only";
 import { packageOfRow } from "@/config/packages";
-import { siteConfig } from "@/config/site";
+import { occasionCategory, siteConfig } from "@/config/site";
 import type { OrderRow } from "./db";
 import { capiEnabled, sendCapiEvent } from "./meta-capi";
 import { orderEventId } from "./order";
@@ -32,7 +32,7 @@ export async function sendPurchaseEvent(row: OrderRow): Promise<boolean> {
       order_id: row.id,
       content_type: "product",
       content_ids: [packageOfRow(row)?.id ?? (row.video ? "pjesma-video" : "pjesma")],
-      content_category: row.occasion || "Ostalo",
+      content_category: occasionCategory(row.occasion),
       num_items: 1,
     },
   });
