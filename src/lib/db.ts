@@ -1,6 +1,7 @@
 import "server-only";
 import type { OrderPayload } from "@/types/order";
 import { cleanStory } from "@/config/packages";
+import { louderMp3 } from "./mp3gain";
 import { DELIVERED_VISIBLE_DAYS, type OrderStatus } from "./status";
 
 /**
@@ -315,7 +316,7 @@ export async function countOrders(filters: string): Promise<number> {
   return res.ok && total ? Number(total) : -1;
 }
 
-/** Downloads a file (e.g. a Runware result, whose URL expires) and keeps it in a public bucket. */
+/** Downloads a Runware song (its URL expires), makes it as loud as other music and keeps it in a public bucket. */
 export async function keepFile(srcUrl: string, bucket: "pregledi" | "pjesme", name: string): Promise<string | null> {
   const src = await fetch(srcUrl, { cache: "no-store" }).catch(() => null);
   if (!src?.ok) {
@@ -325,7 +326,7 @@ export async function keepFile(srcUrl: string, bucket: "pregledi" | "pjesme", na
   const k = key()!;
   const headers: Record<string, string> = { apikey: k, "Content-Type": src.headers.get("content-type") || "audio/mpeg", "x-upsert": "true" };
   if (k.startsWith("eyJ")) headers.Authorization = `Bearer ${k}`;
-  const res = await fetch(`${url()}/storage/v1/object/${bucket}/${name}`, { method: "POST", headers, body: await src.blob(), cache: "no-store" });
+  const res = await fetch(`${url()}/storage/v1/object/${bucket}/${name}`, { method: "POST", headers, body: new Blob([louderMp3(new Uint8Array(await src.arrayBuffer())) as Uint8Array<ArrayBuffer>]), cache: "no-store" });
   if (!res.ok) {
     console.error(`[db] upload to ${bucket} failed (run supabase/008_preview.sql):`, res.status, await res.text());
     return null;
