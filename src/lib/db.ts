@@ -72,6 +72,11 @@ export interface GenState {
   negative?: string;
   bpm?: number;
   key?: string;
+  /** Beats per bar, when the production is not in 4 (waltz, 6/8). */
+  meter?: number;
+  /** Picked production and singer from sound.ts (missing on songs made before it). */
+  production?: string;
+  voice?: string;
   seed?: number;
   /** Intro + chorus with the name: the preview. */
   preview_lyrics?: string;

@@ -50,7 +50,7 @@ export async function startPreview(orderId: string) {
   const seed = newSeed();
   row = (await saveGen(row, { stage: "tekst", at: now(), seed })) ?? row;
   try {
-    const lyrics = await writeLyrics(row);
+    const lyrics = await writeLyrics(row, seed);
     const gen: GenState = { ...lyrics, seed, stage: "glazba", at: now() };
     gen.preview_seconds = previewSeconds(gen);
     const uuid = await submitPreview(gen, webhookUrl(row.id));

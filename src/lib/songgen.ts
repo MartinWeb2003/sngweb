@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { siteConfig } from "@/config/site";
 import { cleanStory, packageOfRow } from "@/config/packages";
 import { formatDateHr, orDefault } from "./order";
+import { shortlist, soundOf, type Shortlist } from "./sound";
 import { countOrders, dbEnabled, type GenState, type OrderRow } from "./db";
 
 /**
@@ -51,13 +52,13 @@ const LYRICS_SCHEMA = {
   type: "object",
   properties: {
     title: { type: "string", description: "Kratak naslov pjesme na hrvatskom." },
-    style: {
+    production: { type: "string", description: "The id of the production you chose from the list in the message." },
+    voice: { type: "string", description: "The id of the singer you chose from the list in the message." },
+    arrangement: {
       type: "string",
       description:
-        "Music prompt in English for ACE-Step (max 300 characters): genre, instruments, lead vocal gender and timbre, mood. Singing-style tags are added automatically.",
+        "One or two sentences in English for the music model (max 300 characters): how THIS song should move and feel, from the story (how the chorus and verse differ, where it lifts, one unusual musical detail). The singer is there from the first beat, so never describe an opening, an intro or instruments before the voice. Everything is sung: no spoken or half-spoken lines, no sound effects or laughter. Don't repeat the production or the singer. Never use the words warm, tender, heartfelt, gentle or joyful.",
     },
-    bpm: { type: "integer", description: "Tempo, 72 to 126. Moderate tempos give the singer room to breathe." },
-    key: { type: "string", description: "Key like 'D minor' or 'G major'." },
     preview_lyrics: {
       type: "string",
       description:
@@ -69,7 +70,7 @@ const LYRICS_SCHEMA = {
     },
     mini_rest_lyrics: { type: "string", description: "Short ending for a 75 s version, after the first chorus and verse: the [chorus] again and an [outro] line." },
   },
-  required: ["title", "style", "bpm", "key", "preview_lyrics", "rest_lyrics", "mini_rest_lyrics"],
+  required: ["title", "production", "voice", "arrangement", "preview_lyrics", "rest_lyrics", "mini_rest_lyrics"],
   additionalProperties: false,
 } as const;
 
@@ -90,7 +91,10 @@ Pravila:
 - Ton prati prigodu: veselo za rođendan, nježno za obljetnicu, toplo i dirljivo za roditelje i bake, smiješno ako kupac piše fore.
 - Oznake sekcija na engleskom u uglatim zagradama: [verse], [chorus], [bridge], [outro]. Nikad [intro] na početku. Bez ikakvih drugih napomena u tekstu.
 - Cijeli tekst (preview_lyrics + rest_lyrics) najviše 1200 znakova, za pjesmu od oko 2:30.
-- style piši na engleskom, za glazbeni model: žanr, instrumenti, spol i boja glavnog vokala, raspoloženje. Bez imena stvarnih izvođača.`;
+- Dobit ćeš kratki popis produkcija i pjevača. Poredani su nasumično, zato da pjesme ne zvuče isto: uzmi PRVU produkciju i PRVOG pjevača, osim ako se zaista kose s pričom, prigodom ili željom kupca (npr. klupska glazba za tužnu priču). Tada uzmi sljedećeg na popisu. Ne biraj nešto dalje samo zato što paše malo bolje. Tekst napiši za taj zvuk: poskočna pjesma ima kratke, udarne stihove, balada duge samoglasnike.
+- SVAKA PJESMA MORA BITI DRUGAČIJA. Drži se zadanog oblika refrena i pristupa strofi iz poruke. Nađi JEDNU misao ili rečenicu iz priče koja može biti samo o toj osobi i na njoj sagradi refren. Općeniti refren koji bi vrijedio za bilo koga nije dobar.
+- Izbjegavaj istrošene fraze i rime: "sretan dan", "ovo je tvoj dan", "srce pjeva", "cijeli svijet", "sunce sja", "uz tebe sve je lakše", "hvala za svaki dan", dan/znam/sam, tebe/mene. "Sretan rođendan" smije doći najviše jednom u refrenu.
+- arrangement piši na engleskom, bez imena stvarnih izvođača.`;
 
 /** Croatian syllables ≈ vowels, plus syllabic r (prst, vrt, trčati). */
 export function syllables(line: string) {
@@ -130,73 +134,24 @@ export function densityProblems(preview: string, rest: string) {
   return out;
 }
 
-/**
- * Added to every music prompt: how the vocal should be performed, so it sounds sung by a person
- * rather than read out, and every lyric line gets its own breath.
- */
-const VOCAL_STYLE =
+/** Orders whose lyrics were written before the sound catalogue (sound.ts): their prompt still needs these. */
+const OLD_VOCAL_STYLE =
   "natural human vocal phrasing, relaxed unhurried delivery, breaths and short pauses between lines, every word sung clearly, expressive dynamics, warm emotional performance, clear Croatian diction";
-const NEGATIVE =
+const OLD_NEGATIVE =
   "rushed vocals, skipped words, mumbled lyrics, slurred words, robotic voice, heavy autotune, monotone flat delivery, spoken word, rap, distorted vocals";
 
-/**
- * Fixed sound per style the buyer picks, so "Tamburaški" and "Emotivna balada" come out as clearly different songs
- * instead of the same pop track. The genre tags go first in the music prompt (ACE-Step weighs early tags most),
- * the tempo is kept inside the genre's range, and the negative prompt keeps out what does not belong.
- */
-export const GENRES: Record<string, { sound: string; bpm: [number, number]; avoid: string; hint: string }> = {
-  "Veselo i zabavno": {
-    sound: "upbeat Balkan party pop, punchy four-on-the-floor kick, bright brass stabs, hand claps, funky bass, festive celebration energy",
-    bpm: [116, 126],
-    avoid: "slow ballad, sad, melancholic, solo piano",
-    hint: "zaigrano, za pjevanje uglas na slavlju",
-  },
-  "Emotivna balada": {
-    sound: "emotional piano ballad, soft grand piano, warm string section, gentle acoustic guitar, slow and intimate, tender heartfelt",
-    bpm: [66, 78],
-    avoid: "dance beat, four-on-the-floor, edm, brass, fast tempo, party",
-    hint: "nježno, dirljivo, dugi otpjevani stihovi",
-  },
-  "Pop / Zabavno": {
-    sound: "Croatian zabavna pop, Mediterranean Adriatic pop, strummed acoustic guitar, mandolin, accordion accents, warm bass, light live drums, sunny summer feel",
-    bpm: [96, 110],
-    avoid: "edm, trap, heavy synth, rock guitar",
-    hint: "pjevno, toplo, kao ljetni radijski hit",
-  },
-  "Tamburaški / Narodno": {
-    sound: "Slavonian tamburica folk band, tamburica ensemble with bisernica brac bugarija and berde, accordion, lively traditional folk rhythm, Balkan folk singing, live acoustic",
-    bpm: [112, 126],
-    avoid: "synthesizer, electronic drums, edm, trap, pop production, piano ballad",
-    hint: "narodski, kao tamburaši na svadbi, jednostavne rime",
-  },
-  "Dječja pjesmica": {
-    sound: "cheerful children's song, xylophone, ukulele, glockenspiel, hand claps, playful bouncy rhythm, simple sing-along melody, bright friendly vocal",
-    bpm: [100, 116],
-    avoid: "dark, aggressive, heavy drums, sad, adult romance",
-    hint: "jednostavno, razigrano, kratke riječi koje dijete može pjevati",
-  },
-  "Moderni Jingle": {
-    sound: "catchy modern radio jingle, punchy synth pop, bright synth lead, tight electronic drums, snappy bass, energetic commercial hook",
-    bpm: [112, 124],
-    avoid: "slow ballad, folk, acoustic only, sad",
-    hint: "kratko, udarno, refren koji se odmah pamti",
-  },
-};
-
-const genreOf = (style?: string | null) => (style ? GENRES[style] : undefined);
-
-function brief(row: OrderRow) {
+function brief(row: OrderRow, list: Shortlist) {
   const pkg = packageOfRow(row);
   return [
     `Prigoda: ${orDefault(row.occasion ?? "")}`,
     `Ime u pjesmi: ${row.recipient_name}`,
     `Stil glazbe koji je kupac odabrao: ${orDefault(row.music_style ?? "")}`,
-    genreOf(row.music_style)
-      ? `Zvuk je već zadan (${genreOf(row.music_style)!.sound}). Tekst neka paše tom stilu: ${genreOf(row.music_style)!.hint}. U "style" opiši samo vokal (spol, boja) i raspoloženje.`
-      : "",
     row.event_date ? `Datum proslave: ${formatDateHr(row.event_date)}` : "",
     pkg?.id === "pozivnica" ? "Vrsta: video pozivnica" : "",
     `\nPriča kupca (pitanja i odgovori):\n${cleanStory(row.story)}`,
+    `\nProdukcije (odaberi jednu, vrati njezin id):\n${list.productions.map((p) => `- ${p.id}: paše za: ${p.fits}. Zvuk: ${p.sound}`).join("\n")}`,
+    `\nPjevači (odaberi jednog, vrati njegov id):\n${list.voices.map((v) => `- ${v.id}: ${v.sound}`).join("\n")}`,
+    `\nOblik za ovu pjesmu:\n- ${list.shape}\n- ${list.angle}`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -204,10 +159,11 @@ function brief(row: OrderRow) {
 
 let anthropic: Anthropic | null = null;
 
-/** One Claude call: title, music prompt and lyrics split into preview / rest. */
-export async function writeLyrics(row: OrderRow) {
+/** One Claude call: title, the picked sound and lyrics split into preview / rest. The seed decides the shortlist. */
+export async function writeLyrics(row: OrderRow, seed: number) {
   anthropic ??= new Anthropic();
-  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: brief(row) }];
+  const list = shortlist(seed, { style: row.music_style, occasion: row.occasion, story: row.story });
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: brief(row, list) }];
   let out = await ask(messages);
   // Too dense to sing cleanly: one rewrite with the exact problems (rare, costs one more call).
   const problems = densityProblems(out.parsed.preview_lyrics ?? "", out.parsed.rest_lyrics ?? "");
@@ -215,19 +171,7 @@ export async function writeLyrics(row: OrderRow) {
     messages.push({ role: "assistant", content: out.raw }, { role: "user", content: `Tekst je pregust za pjevanje. Ispravi:\n- ${problems.join("\n- ")}\nVrati cijeli JSON ponovno.` });
     out = await ask(messages).catch(() => out);
   }
-  return withGenre(clean(out.parsed), row.music_style);
-}
-
-/** Puts the chosen genre's fixed sound in front of Claude's vocal/mood words and keeps the tempo in its range. */
-export function withGenre<T extends { style: string; bpm: number }>(out: T, musicStyle?: string | null): T & { negative?: string } {
-  const g = genreOf(musicStyle);
-  if (!g) return out;
-  return {
-    ...out,
-    style: `${g.sound}, ${out.style}`.slice(0, 700),
-    bpm: Math.min(g.bpm[1], Math.max(g.bpm[0], out.bpm)),
-    negative: g.avoid,
-  };
+  return { ...clean(out.parsed), ...soundOf(seed, list, out.parsed) };
 }
 
 async function ask(messages: Anthropic.Beta.BetaMessageParam[]) {
@@ -248,9 +192,9 @@ async function ask(messages: Anthropic.Beta.BetaMessageParam[]) {
 
 interface Lyrics {
   title: string;
-  style: string;
-  bpm: number;
-  key: string;
+  production: string;
+  voice: string;
+  arrangement: string;
   preview_lyrics: string;
   rest_lyrics: string;
   mini_rest_lyrics: string;
@@ -260,9 +204,6 @@ function clean(out: Lyrics) {
   if (!out.preview_lyrics?.trim() || !out.rest_lyrics?.trim()) throw new Error("empty lyrics");
   return {
     title: out.title.trim().slice(0, 120),
-    style: out.style.trim().slice(0, 600),
-    bpm: Math.min(126, Math.max(66, Math.round(out.bpm) || 100)),
-    key: /^[A-G][#b]? (major|minor)$/i.test(out.key.trim()) ? out.key.trim() : "",
     preview_lyrics: noIntro(out.preview_lyrics.trim()),
     rest_lyrics: out.rest_lyrics.trim(),
     mini_rest_lyrics: out.mini_rest_lyrics.trim(),
@@ -293,14 +234,22 @@ async function runware(tasks: Record<string, unknown>[]): Promise<{ data: Runwar
 
 /** Preview only: the singer comes in at once, so the buyer hears the name in the first seconds (the model likes long intros). */
 const NO_INTRO = "song starts directly with the vocal chorus, vocals enter on the first beat, no intro";
-const NO_INTRO_NEG = "long instrumental intro, instrumental opening, delayed vocals";
+const NO_INTRO_NEG = "long instrumental intro, instrumental opening, delayed vocals, wordless humming or la la la at the start";
+
+/** The full music prompt. gen.voice marks songs with a complete prompt from sound.ts. */
+export const musicPrompt = (gen: GenState, preview = false) => {
+  const style = gen.voice ? gen.style! : `${gen.style || "Warm Croatian pop"}, ${OLD_VOCAL_STYLE}`;
+  return {
+    positivePrompt: preview ? `${NO_INTRO}. ${style} The singer starts singing words on the very first beat.` : style,
+    negativePrompt: [gen.voice ? "" : OLD_NEGATIVE, gen.negative, preview && NO_INTRO_NEG].filter(Boolean).join(", "),
+  };
+};
 
 const base = (uuid: string, webhookURL: string, gen: GenState, preview = false) => ({
   taskType: "audioInference",
   taskUUID: uuid,
   model: MODEL(),
-  positivePrompt: preview ? `${NO_INTRO}, ${gen.style || "Warm Croatian pop"}, ${VOCAL_STYLE}` : `${gen.style || "Warm Croatian pop"}, ${VOCAL_STYLE}`,
-  negativePrompt: [NEGATIVE, gen.negative, preview && NO_INTRO_NEG].filter(Boolean).join(", "),
+  ...musicPrompt(gen, preview),
   seed: gen.seed,
   outputType: "URL",
   outputFormat: "MP3",
@@ -315,17 +264,30 @@ const settings = (gen: GenState, lyrics: string) => ({
   lyrics: lyrics.slice(0, 3000),
   ...(gen.bpm && { bpm: gen.bpm }),
   ...(gen.key && { keyScale: gen.key }),
+  ...(gen.meter && { timeSignature: gen.meter }),
   vocalLanguage: "hr",
 });
 
 /** Preview length: chorus + first verse; slow songs need a few seconds more to finish the verse. */
 export const previewSeconds = (gen: GenState) => siteConfig.preview.seconds + ((gen.bpm ?? 100) < 85 ? 7 : 0);
 
+/**
+ * What is sung in the preview. A fast, short text doesn't fill the 45 s, and the model then pads the start with
+ * "la la la" before the name. So when there is time left after the verse, the first lines of the chorus come back.
+ */
+export function previewLyrics(gen: GenState) {
+  const text = gen.preview_lyrics ?? "";
+  const lineS = Math.min(5, (8 * 60) / (gen.bpm ?? 100)); // about two bars a line, 5 s in slow songs (measured)
+  const spare = Math.round(((gen.preview_seconds ?? previewSeconds(gen)) - lyricLines(text).length * lineS) / lineS);
+  const hook = lyricLines(section(text, "chorus")).slice(0, Math.min(4, spare));
+  return spare >= 2 && hook.length ? `${text}\n\n[chorus]\n${hook.join("\n")}` : text;
+}
+
 /** Starts the preview (chorus + first verse, no intro). Returns the task id, or throws with Runware's message. */
 export async function submitPreview(gen: GenState, webhookURL: string) {
   const uuid = crypto.randomUUID();
   const { errors } = await runware([
-    { ...base(uuid, webhookURL, gen, true), duration: gen.preview_seconds ?? previewSeconds(gen), settings: settings(gen, gen.preview_lyrics ?? "") },
+    { ...base(uuid, webhookURL, gen, true), duration: gen.preview_seconds ?? previewSeconds(gen), settings: settings(gen, previewLyrics(gen)) },
   ]);
   if (errors.length) throw new Error(errors.map((e) => e.message || e.code).join("; ") || "runware error");
   return uuid;
@@ -345,7 +307,7 @@ export async function submitFull(row: OrderRow, gen: GenState, webhookURL: strin
   const uuid = crypto.randomUUID();
   const mini = packageOfRow(row)?.id === "mini";
   // A short instrumental bar at the join, so the first new line is not sung over the seam (it got swallowed there).
-  const lyrics = `${gen.preview_lyrics}\n\n[instrumental]\n\n${mini ? gen.mini_rest_lyrics || gen.rest_lyrics : gen.rest_lyrics}`;
+  const lyrics = `${gen.voice ? previewLyrics(gen) : gen.preview_lyrics}\n\n[instrumental]\n\n${mini ? gen.mini_rest_lyrics || gen.rest_lyrics : gen.rest_lyrics}`;
   // Previews made before 23 Dec 2026 were 30 s with no stored length.
   const keep = Math.max(10, (gen.preview_seconds ?? 30) - 2);
   const { errors } = await runware([
