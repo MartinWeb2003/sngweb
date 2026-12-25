@@ -1,8 +1,13 @@
+import { after } from "next/server";
+import { checkUnfinishedSometimes } from "@/lib/autosong";
 import { appSource, BOT_UA, recordEvent, requestFacts, type EventName } from "@/lib/analytics-server";
 
 /** Beacon endpoint for the cookieless analytics (src/lib/analytics.ts). Always answers 204. */
 
-const CLIENT_EVENTS: EventName[] = ["pageview", "form_view", "form_start", "package_pick", "form_step", "preview_view", "preview_play", "preview_end", "preview_buy", "preview_inapp", "checkout_back"];
+const CLIENT_EVENTS: EventName[] = ["pageview", "form_view", "form_start", "package_pick", "form_step", "preview_view", "preview_play", "preview_end", "preview_buy", "preview_inapp", "preview_version", "preview_why", "checkout_back", "gift_view", "gift_play", "gift_share"];
+// The safety check below may store a finished song.
+export const maxDuration = 60;
+
 const PRIVATE = ["/admin", "/potvrda", "/api"];
 
 const clip = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
@@ -57,5 +62,7 @@ export async function POST(req: Request) {
     props,
     ...requestFacts(req),
   });
+  // Visitors keep the safety net running: songs nobody is watching any more get finished (at most once a minute).
+  after(checkUnfinishedSometimes);
   return none;
 }

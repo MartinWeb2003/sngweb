@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, FileText, ShieldCheck } from "lucide-react";
 import { formatPrice } from "@/config/site";
 import type { Package, PackageId } from "@/config/packages";
 import { track } from "@/lib/analytics";
+import { useChoice } from "./choice";
 import { InAppHint } from "./InAppHint";
 
 interface PdfAddon {
@@ -17,11 +18,11 @@ interface PdfAddon {
 /**
  * Package choice under the preview, plus the lyrics PDF add-on; the pay button opens checkout for the choice
  * (/plati?…&p=…&pdf=1). The server sets the price again, this only shows it. Only the `main` packages show at
- * first (fewer choices on a phone); the rest and the PDF sit behind "Više opcija".
+ * first (fewer choices on a phone); the rest and the PDF sit behind "Više opcija". Once the song has been played, a bar
+ * with the same button stays at the bottom of the screen until the button itself is in view.
  */
 export function OfferPicker({
   offers,
-  initial,
   payBase,
   note,
   pdf,
@@ -29,7 +30,6 @@ export function OfferPicker({
   main,
 }: {
   offers: Package[];
-  initial: PackageId;
   payBase: string;
   note: string;
   pdf?: PdfAddon | null;
@@ -38,22 +38,36 @@ export function OfferPicker({
   /** Packages shown before "Više opcija" (all when missing). */
   main?: PackageId[];
 }) {
-  const [sel, setSel] = useState<PackageId>(offers.some((o) => o.id === initial) ? initial : offers[0].id);
+  const { pkg: sel, setPkg: setSel, version, two, heard } = useChoice();
+  const buy = useRef<HTMLAnchorElement>(null);
+  const [buyVisible, setBuyVisible] = useState(false);
   const [pdfOn, setPdfOn] = useState(false);
   const pkg = offers.find((o) => o.id === sel) ?? offers[0];
   const pdfIncluded = !!pdf && pdf.includedIn.includes(pkg.id);
   const addPdf = !!pdf && pdfOn && !pdfIncluded;
   const total = pkg.price + (addPdf ? pdf.price : 0);
   const extra = main ? offers.filter((o) => !main.includes(o.id)) : [];
-  const [more, setMore] = useState(extra.some((o) => o.id === sel));
+  const [opened, setMore] = useState(false);
+  const more = opened || extra.some((o) => o.id === sel);
   const shown = more ? offers : offers.filter((o) => !extra.includes(o));
   const hasMore = extra.length > 0 || !!pdf;
+  const href = `${payBase}&p=${pkg.id}${addPdf ? "&pdf=1" : ""}${two && version === "b" ? "&v=b" : ""}`;
+  const label = `Uzmi ${pkg.cta}${addPdf ? " + tekst" : ""} za ${formatPrice(total)}`;
+  const clicked = (bar: boolean) =>
+    track("preview_buy", { paket: pkg.id, ...(addPdf && { pdf: "da" }), ...(two && { verzija: version === "b" ? "2" : "1" }), ...(bar && { traka: true }) });
+
+  useEffect(() => {
+    if (!buy.current) return;
+    const io = new IntersectionObserver(([e]) => setBuyVisible(e.isIntersecting));
+    io.observe(buy.current);
+    return () => io.disconnect();
+  }, []);
 
   return (
     <div>
       {sale && (
         <p className="mb-4 flex items-center justify-center gap-2 rounded-2xl bg-night px-4 py-2.5 text-center text-sm font-semibold text-white">
-          <span aria-hidden="true">🎄</span>
+          <span aria-hidden="true">🎉</span>
           <span>
             <span className="text-amber">{sale.name}</span> do {sale.endsLabel}
           </span>
@@ -86,7 +100,7 @@ export function OfferPicker({
                   <span className="text-right">
                     {o.was && (
                       <span className="flex items-center justify-end gap-1.5 text-xs">
-                        <span className="rounded bg-amber px-1 font-bold text-ink">−{Math.round((1 - o.price / o.was) * 100)} %</span>
+                        <span className="rounded bg-amber px-1 font-bold text-ink">-{Math.round((1 - o.price / o.was) * 100)} %</span>
                         <s className="text-ink-soft">{formatPrice(o.was)}</s>
                       </span>
                     )}
@@ -150,17 +164,48 @@ export function OfferPicker({
       <div className="mt-5">
         <InAppHint />
       </div>
+      {two && (
+        <p className="mb-3 text-center text-sm">
+          Dobivaš cijelu <b>verziju {version === "b" ? "2" : "1"}</b>.{" "}
+          <a href="#slusaj" className="inline-flex min-h-11 items-center font-semibold text-coral-dark underline underline-offset-4">
+            Promijeni verziju
+          </a>
+        </p>
+      )}
       <a
-        href={`${payBase}&p=${pkg.id}${addPdf ? "&pdf=1" : ""}`}
-        onClick={() => track("preview_buy", { paket: pkg.id, ...(addPdf && { pdf: "da" }) })}
+        ref={buy}
+        href={href}
+        onClick={() => clicked(false)}
         className="flex min-h-14 w-full animate-glow items-center justify-center gap-2 rounded-full bg-coral px-6 text-lg font-semibold text-white hover:bg-coral-dark"
       >
-        Uzmi {pkg.cta}
-        {addPdf ? " + tekst" : ""} za {formatPrice(total)} <ArrowRight className="size-5" />
+        {label} <ArrowRight className="size-5" />
       </a>
       <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs text-ink-soft">
         <ShieldCheck className="size-4 shrink-0 text-emerald-600" /> Kartica, Apple Pay ili Google Pay · {note}
       </p>
+      {heard && !buyVisible && (
+        <div className="fixed inset-x-0 bottom-0 z-40 animate-rise border-t border-line bg-white px-4 pt-3 shadow-[0_-12px_30px_-18px_rgba(27,21,18,0.5)] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="mx-auto flex max-w-xl items-center gap-3">
+            <p className="min-w-0 flex-1 leading-tight">
+              <b className="block truncate font-display text-base">{pkg.name}</b>
+              <span className="text-xs text-ink-soft">
+                {two ? `verzija ${version === "b" ? "2" : "1"} · ` : ""}
+                <a href="#paketi" className="underline underline-offset-2">
+                  svi paketi
+                </a>
+              </span>
+            </p>
+            <a
+              href={href}
+              onClick={() => clicked(true)}
+              aria-label={label}
+              className="inline-flex min-h-13 shrink-0 items-center gap-2 rounded-full bg-coral px-6 text-base font-bold text-white hover:bg-coral-dark"
+            >
+              Uzmi za {formatPrice(total)} <ArrowRight className="size-5" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

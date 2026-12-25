@@ -52,6 +52,8 @@ export type OrderResponse =
       /** Lasting pay link for later (the "čeka uplatu" bar). */
       payLink?: string;
       provider?: "stripe" | "paypal" | "revolut";
+      /** Secret test order: the browser skips the Meta events. */
+      test?: boolean;
       /** Preview order: nothing to pay now, the preview comes by e-mail. */
       preview?: boolean;
       /** Automatic preview: the /pregled page that shows progress and then plays it. */

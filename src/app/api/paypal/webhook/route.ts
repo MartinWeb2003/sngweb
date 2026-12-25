@@ -1,4 +1,4 @@
-import { fulfillPaid } from "@/lib/fulfill";
+import { fulfillPaid, reportPayment, type VerifiedPayment } from "@/lib/fulfill";
 import { capturePaypalOrder, paypalEnabled, verifyPaypalWebhook } from "@/lib/paypal";
 
 /**
@@ -24,11 +24,26 @@ export async function POST(req: Request) {
   if (!(await verifyPaypalWebhook(req.headers, event))) return new Response("Neispravan potpis.", { status: 400 });
 
   const r = event.resource ?? {};
+  let orderId = "";
+  let paid: VerifiedPayment | null = null;
   if (event.event_type === "CHECKOUT.ORDER.APPROVED" && r.id) {
     const res = await capturePaypalOrder(r.id);
-    if (res?.completed && res.orderId) await fulfillPaid(res.orderId, { amount: res.amount, currency: res.currency, via: "PayPal" });
+    if (res?.completed && res.orderId) {
+      orderId = res.orderId;
+      paid = { amount: res.amount, currency: res.currency, via: "PayPal" };
+    }
   } else if (event.event_type === "PAYMENT.CAPTURE.COMPLETED" && r.custom_id && r.status === "COMPLETED") {
-    await fulfillPaid(r.custom_id, { amount: Number(r.amount?.value ?? 0), currency: r.amount?.currency_code ?? "", via: "PayPal" });
+    orderId = r.custom_id;
+    paid = { amount: Number(r.amount?.value ?? 0), currency: r.amount?.currency_code ?? "", via: "PayPal" };
+  }
+  if (paid) {
+    try {
+      const result = await fulfillPaid(orderId, paid);
+      if (result === "missing" || result === "mismatch") await reportPayment(result, orderId, paid);
+    } catch (e) {
+      console.error(`[paypal] order ${orderId} is paid but not saved, PayPal will retry:`, e instanceof Error ? e.message : e);
+      return new Response("Narudžba nije spremljena.", { status: 500 });
+    }
   }
   return new Response("ok");
 }

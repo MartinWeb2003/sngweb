@@ -1,4 +1,4 @@
-import { advanceFull, advancePreview } from "@/lib/autosong";
+import { advanceFull, previewStatus } from "@/lib/autosong";
 import { dbEnabled, getOrder } from "@/lib/db";
 import { verifyPay } from "@/lib/sign";
 
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   if (!dbEnabled() || !verifyPay(id, sp.get("t") ?? "")) return new Response("forbidden", { status: 403 });
   const row = await getOrder(id);
   if (!row) return new Response("ok");
-  if (row.status === "ceka_uplatu") await advancePreview(row);
+  if (row.status === "ceka_uplatu") await previewStatus(row);
   else await advanceFull(row);
   return new Response("ok");
 }

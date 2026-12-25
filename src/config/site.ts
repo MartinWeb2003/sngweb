@@ -14,6 +14,11 @@ interface PaymentDetails {
   revolutName: string;
 }
 
+/** The site lives on www; the bare domain only redirects there, and webhooks don't follow redirects. */
+function withWww(url: string) {
+  return url.replace(/^https?:\/\/mojapjesma\.eu/, "https://www.mojapjesma.eu").replace(/\/+$/, "");
+}
+
 /**
  * Central business config. Edit prices, contact details, payment details and
  * samples here; every page and the order e-mail read from this file.
@@ -22,11 +27,10 @@ export const siteConfig = {
   brandName: "moja pjesma",
   tagline: "Personalizirane pjesme i animirane video čestitke",
   /** Public URL used for canonical links, sitemap and OpenGraph. Override with NEXT_PUBLIC_SITE_URL. */
-  siteUrl:
+  siteUrl: withWww(
     process.env.NEXT_PUBLIC_SITE_URL ??
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : "http://localhost:3000"),
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000"),
+  ),
 
   /** Public contact address shown on the site. Orders go to OWNER_GMAIL (falls back to this). */
   ownerEmail: "mojacustompjesma@gmail.com",
@@ -42,13 +46,13 @@ export const siteConfig = {
   },
 
   /**
-   * Holiday offer: while it runs the "2 pjesme" bundle (config/packages.ts) is on sale and the top bar
-   * and hero show it with a countdown. It switches itself off at endsAt; set active: false to stop it early.
+   * Sale: packages with a `was` price (config/packages.ts) cost less while it runs, and go back to `was` at endsAt.
+   * The top bar names those packages and counts down. Set active: false to stop it early.
    */
   sale: {
     active: true as boolean,
-    name: "Božićno-novogodišnja akcija",
-    shortName: "Blagdanska akcija",
+    name: "Novogodišnja akcija",
+    shortName: "Novogodišnja akcija",
     endsAt: "2027-01-06T23:59:59+01:00",
     endsLabel: "6. 1.",
   },
@@ -147,10 +151,10 @@ export const musicStyles = [
 ] as const;
 
 /**
- * What the order form writes out; everything else is typed under "Ostalo". The three most picked in the orders
- * (43 orders, 23 Dec 2026). After the holidays check whether "Blagdanska čestitka" still belongs here.
+ * What the order form writes out; everything else is typed under "Ostalo". The most picked in the orders all year round
+ * (43 orders, 23 Dec 2026). "Blagdanska čestitka" led in December 2026: add it back before the next holidays.
  */
-export const topOccasions = ["Blagdanska čestitka", "Rođendan", "Godišnjica / Ljubav"];
+export const topOccasions = ["Rođendan", "Godišnjica / Ljubav"];
 export const topStyles = ["Veselo i zabavno", "Emotivna balada", "Pop / Zabavno"];
 
 /** The occasion as we report it to Meta: only our own labels, never what a buyer typed. */

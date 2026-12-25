@@ -96,6 +96,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/stat
     { label: "Otvorili plaćanje", n: distinct(ev("checkout_open").filter(fromPreview)) },
     { label: "Platili", n: ev("paid").filter(fromPreview).length },
   ];
+  const WHY: Record<string, string> = { glas: "Glas ili glazba", tekst: "Tekst", cijena: "Cijena", gledam: "Samo gledam" };
   const appOf = (r: StoredEvent) => String(r.props?.app ?? "nepoznato");
 
   return (
@@ -146,6 +147,18 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/stat
         <div className="mt-5 grid gap-5 md:grid-cols-2">
           <Table title="Pregled otvoren u" rows={countBy(ev("preview_view"), appOf)} />
           <Table title="Plaćanje otvoreno u" rows={countBy(ev("checkout_open").filter(fromPreview), appOf)} />
+          <Table title="Što ih koči (nakon preslušanog pregleda)" rows={countBy(ev("preview_why"), (r) => WHY[String(r.props?.odgovor)])} />
+          <Table title="Koju verziju uzimaju" rows={countBy(ev("preview_buy"), (r) => (r.props?.verzija ? `Verzija ${r.props.verzija}` : null))} />
+          <Table
+            title="Poklon stranica"
+            rows={(
+              [
+                ["Poslali link", ev("gift_share").length],
+                ["Otvorena", ev("gift_view").length],
+                ["Puštena pjesma", ev("gift_play").length],
+              ] as [string, number][]
+            ).filter((r) => r[1])}
+          />
         </div>
 
         {days > 1 && (

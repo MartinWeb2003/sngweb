@@ -1,6 +1,7 @@
 import { hasLyricsPdf } from "@/config/packages";
 import { dbEnabled, getOrder } from "@/lib/db";
 import { lyricsPdf } from "@/lib/lyrics-pdf";
+import { forWhomRow } from "@/lib/names";
 import { verifyPay } from "@/lib/sign";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export async function GET(req: Request) {
     return new Response("Tekst pjesme nije dio ove narudžbe.", { status: 404 });
   }
   const pdf = await lyricsPdf(row);
-  const name = `Pjesma za ${row.recipient_name}`.replace(/[^\p{L}\p{N} ._-]/gu, "").trim() || "Pjesma";
+  const name = `Pjesma ${forWhomRow(row)}`.replace(/[^\p{L}\p{N} ._-]/gu, "").trim() || "Pjesma";
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",

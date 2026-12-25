@@ -4,6 +4,7 @@ import { Document, Font, Page, StyleSheet, Text, View, renderToBuffer } from "@r
 import { siteConfig } from "@/config/site";
 import { packageOfRow } from "@/config/packages";
 import type { OrderRow } from "@/lib/db";
+import { forWhomRow } from "@/lib/names";
 
 /**
  * The lyrics PDF add-on: one A4 page, flat cream paper with the song title, who it's for and the lyrics in two
@@ -143,12 +144,12 @@ export async function lyricsPdf(row: OrderRow): Promise<Buffer> {
   registerFonts();
   const sections = parseLyrics(songLyrics(row));
   const [left, right] = columns(sections);
-  const title = row.gen?.title?.trim() || `Pjesma za ${row.recipient_name}`;
+  const title = row.gen?.title?.trim() || `Pjesma ${forWhomRow(row)}`;
   const kicker = [row.occasion, row.recipient_name].filter(Boolean).join("  ·  ");
   const year = new Date().getFullYear();
 
   return renderToBuffer(
-    <Document title={title} author={siteConfig.brandName} subject={`Pjesma za ${row.recipient_name}`} language="hr">
+    <Document title={title} author={siteConfig.brandName} subject={`Pjesma ${forWhomRow(row)}`} language="hr">
       <Page size="A4" style={s.page}>
         <View style={s.frame} fixed />
         <Text style={s.brand}>{siteConfig.brandName.toUpperCase()}</Text>

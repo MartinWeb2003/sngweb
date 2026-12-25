@@ -14,7 +14,7 @@ interface Status {
 
 const MESSAGES: Record<"tekst" | "glazba", (name: string) => string[]> = {
   tekst: (n) => [`Pišemo tekst s imenom ${n}…`, `Tražimo rimu za ${n}…`, "Ubacujemo vaše fore…", "Slažemo refren…"],
-  glazba: () => ["Slažemo melodiju…", "Biramo instrumente…", "Snimamo vokal za refren…", "Miksamo pjesmu…", "Još malo…"],
+  glazba: () => ["Slažemo melodiju…", "Biramo instrumente…", "Dodajemo vokal u refren…", "Spajamo glas i glazbu…", "Još malo…"],
 };
 
 /** Rough stage lengths in seconds, only for the progress fill (it never reaches 100 % before the song is there). */

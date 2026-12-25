@@ -57,7 +57,7 @@ export function SaleCard({ className = "" }: { className?: string }) {
             className="flex w-full items-center gap-3 bg-night px-5 py-3 text-left text-white"
           >
             <span className="text-2xl" aria-hidden="true">
-              🎄
+              🎉
             </span>
             <span className="min-w-0 flex-1 text-sm leading-tight">
               <b className="text-amber">{siteConfig.sale.name}:</b> {duo.name.toLowerCase()} s videom

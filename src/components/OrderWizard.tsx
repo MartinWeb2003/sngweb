@@ -263,7 +263,7 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
       });
       const data = (await res.json()) as OrderResponse;
       if (!data.ok) return setErr(data.error + (data.fields ? ` ${Object.values(data.fields).filter(Boolean).join(" ")}` : ""));
-      if (data.total > 0) {
+      if (data.total > 0 && !data.test) {
         // Same event ids as the server's Conversions API copies, so Meta counts each once.
         const params = { value: data.total, currency: "EUR", content_type: "product", content_ids: [s.pkg], content_category: occasionCategory(s.occasion), num_items: 1 };
         trackEvent("InitiateCheckout", params, { eventId: orderEventId("ic", data.orderId) });
@@ -315,9 +315,9 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
   );
 
   return (
-    <section id="narudzba" className="bg-cream-2 py-20 md:py-28">
+    <section id="narudzba" className="bg-cream-2 py-12 md:py-28">
       {redirect && <RedirectOverlay {...redirect} />}
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr]">
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr]">
         <div className="lg:sticky lg:top-24 lg:self-start">
           {previewOn && (
             <span className="mb-4 inline-flex -rotate-2 items-center gap-1.5 rounded-full bg-amber px-3 py-1 text-sm font-extrabold uppercase tracking-wide text-ink">
@@ -332,7 +332,7 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
               ? `Odgovori na par pitanja (2 minute). Prvih ${siteConfig.preview.seconds} sekundi pjesme šaljemo ti besplatno, a plaćaš tek ako ti se svidi.`
               : "Odgovori na par pitanja (2 minute) i plati. Narudžba je potvrđena čim plaćanje prođe."}
           </p>
-          <ul className="mt-6 space-y-3 text-ink-soft">
+          <ul className="mt-6 hidden space-y-3 text-ink-soft lg:block">
             {[
               ...(previewOn
                 ? [

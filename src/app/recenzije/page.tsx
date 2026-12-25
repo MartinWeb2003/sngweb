@@ -13,10 +13,10 @@ export const metadata: Metadata = {
   alternates: { canonical: "/recenzije" },
 };
 
-/** All reviews, app-store style: average rating with a star breakdown, then every review in a list. */
+/** All reviews. The average with its star breakdown shows only once customers have given stars. */
 export default function ReviewsPage() {
   if (testimonials.length === 0) notFound();
-  const stars = testimonials.map((t) => t.stars ?? 5);
+  const stars = testimonials.flatMap((t) => t.stars ?? []);
   const avg = stars.reduce((a, b) => a + b, 0) / stars.length;
   const share = (n: number) => stars.filter((s) => s === n).length / stars.length;
 
@@ -30,6 +30,7 @@ export default function ReviewsPage() {
           </Link>
           <h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Recenzije kupaca</h1>
 
+          {stars.length > 0 && (
           <section className="mt-8 flex flex-col gap-6 rounded-3xl border border-line bg-white p-6 sm:flex-row sm:items-center sm:gap-10 sm:p-8">
             <div className="text-center sm:w-40 sm:shrink-0">
               <p className="font-display text-6xl font-extrabold tracking-tight">{avg.toFixed(1).replace(".", ",")}</p>
@@ -52,6 +53,7 @@ export default function ReviewsPage() {
               ))}
             </ul>
           </section>
+          )}
 
           <ul className="mt-6 divide-y divide-line rounded-3xl border border-line bg-white">
             {testimonials.map((t, i) => (
@@ -63,9 +65,11 @@ export default function ReviewsPage() {
                     {t.occasion && <p className="text-sm text-ink-soft">{t.occasion}</p>}
                   </div>
                 </div>
-                <div className="mt-3">
-                  <Stars n={t.stars ?? 5} className="size-4" />
-                </div>
+                {t.stars && (
+                  <div className="mt-3">
+                    <Stars n={t.stars} className="size-4" />
+                  </div>
+                )}
                 <p className="mt-2 leading-relaxed text-pretty">{t.text}</p>
               </li>
             ))}

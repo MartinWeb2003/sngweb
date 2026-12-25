@@ -68,7 +68,7 @@ export function Pricing() {
         {seasonal && (
           <div className="mt-10 flex flex-col items-center gap-4 rounded-3xl border-2 border-dashed border-coral bg-white p-6 text-center sm:flex-row sm:text-left">
             <span className="text-4xl" aria-hidden="true">
-              🎄
+              🎉
             </span>
             <div className="flex-1">
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-coral">

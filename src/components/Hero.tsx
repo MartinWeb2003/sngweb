@@ -27,7 +27,7 @@ export function Hero({
   ),
   subtitle = (
     <>
-      Napisanu samo za njih, s njihovim imenom i vašim internim forama, uz animirani video za WhatsApp. Prvo je{" "}
+      Za rođendan, godišnjicu ili samo zato: napisanu za njih, s njihovim imenom i vašim internim forama. Prvo je{" "}
       <b className="text-ink">poslušaj besplatno</b>, platiš tek ako ti se svidi.
       {showPrices() && (
         <>
@@ -48,7 +48,7 @@ export function Hero({
 }: HeroProps) {
   return (
     <section className="relative overflow-hidden">
-      <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-8 sm:px-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:pb-28 md:pt-14">
+      <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-6 sm:px-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:pb-28 md:pt-14">
         <div>
           <h1
             className={`font-display font-extrabold tracking-tight text-balance ${
@@ -59,17 +59,18 @@ export function Hero({
           >
             {title}
           </h1>
-          <p className="mt-8 max-w-xl animate-rise text-lg [animation-delay:150ms] leading-relaxed text-ink-soft text-pretty">{subtitle}</p>
+          <p className="mt-5 max-w-xl animate-rise md:mt-8 text-lg [animation-delay:150ms] leading-relaxed text-ink-soft text-pretty">{subtitle}</p>
 
           {showPrices() ? (
             <SaleCard className="mt-8 animate-rise [animation-delay:250ms]" />
           ) : (
-            <FreePreviewCard className="mt-8 animate-rise [animation-delay:250ms]" />
+            // On phones the form follows right below and says the same.
+            <FreePreviewCard className="mt-8 hidden animate-rise [animation-delay:250ms] md:block" />
           )}
 
-          <div className="mt-8 flex animate-rise flex-col gap-3 [animation-delay:300ms] sm:flex-row">
+          <div className="mt-6 flex animate-rise flex-col md:mt-8 gap-3 [animation-delay:300ms] sm:flex-row">
             <a
-              href="#narudzba"
+              href="#narudzba-forma"
               className="group inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-coral px-7 text-base font-semibold text-white shadow-[0_8px_24px_-8px_var(--color-coral)] hover:bg-coral-dark"
             >
               {siteConfig.preview.enabled ? "Poslušaj svoju pjesmu besplatno" : "Složi svoju pjesmu"}
@@ -77,7 +78,7 @@ export function Hero({
             </a>
             <a
               href="#ponuda"
-              className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border-2 border-ink/10 bg-white/70 px-7 text-base font-semibold hover:border-ink/25"
+              className="hidden min-h-13 items-center justify-center gap-2 rounded-full border-2 border-ink/10 sm:inline-flex bg-white/70 px-7 text-base font-semibold hover:border-ink/25"
             >
               <LayoutGrid className="size-4" /> Pogledaj ponudu
             </a>

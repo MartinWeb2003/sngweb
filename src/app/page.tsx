@@ -19,11 +19,11 @@ export default function HomePage() {
       <Navbar />
       <main>
         <Hero />
-        <ProductShowcase />
+        {siteConfig.orderMode === "form" ? <OrderWizard checkout={paymentProvider()} /> : <OrderGuide />}
         <HowItWorks />
         {showPrices() && <Pricing />}
         <Testimonials />
-        {siteConfig.orderMode === "form" ? <OrderWizard checkout={paymentProvider()} /> : <OrderGuide />}
+        <ProductShowcase />
         <Guarantee />
         <Faq />
         <CtaSection />

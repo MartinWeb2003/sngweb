@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { fulfillPaid } from "@/lib/fulfill";
+import { fulfillPaid, reportPayment, type VerifiedPayment } from "@/lib/fulfill";
 import { stripe, stripeEnabled } from "@/lib/stripe";
 
 /**
@@ -25,8 +25,15 @@ export async function POST(req: Request) {
     const s = event.data.object as Stripe.Checkout.Session;
     const id = s.metadata?.order_id ?? s.client_reference_id;
     if (id && s.payment_status === "paid") {
-      const r = await fulfillPaid(id, { amount: (s.amount_total ?? 0) / 100, currency: s.currency ?? "", via: "Stripe" });
-      if (r === "missing") console.error(`[stripe] paid session ${s.id} for unknown order ${id}`);
+      const paid: VerifiedPayment = { amount: (s.amount_total ?? 0) / 100, currency: s.currency ?? "", via: "Stripe" };
+      try {
+        const r = await fulfillPaid(id, paid);
+        if (r === "missing" || r === "mismatch") await reportPayment(r, id, paid);
+      } catch (e) {
+        // Not saved: an error answer makes Stripe send this payment again (for up to three days).
+        console.error(`[stripe] order ${id} is paid but not saved, Stripe will retry:`, e instanceof Error ? e.message : e);
+        return new Response("Narudžba nije spremljena, pokušaj ponovno.", { status: 500 });
+      }
     }
   }
   return Response.json({ received: true });

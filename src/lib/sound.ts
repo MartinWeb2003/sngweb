@@ -454,6 +454,19 @@ export interface Sound {
   meter?: number;
 }
 
+/**
+ * The sound of the second version: the next arrangement and singer on the same shortlist, so it differs from the first.
+ * The singer keeps the gender (the lyrics may say "volio" or "voljela"); without one that fits, the same singer stays.
+ */
+export function otherSound(list: Shortlist, first: Sound, out: { custom_sound?: string; custom_bpm?: number }) {
+  const used = VOICES.find((v) => v.id === first.voice);
+  const rest = list.voices.filter((v) => v.id !== first.voice);
+  const voice = rest.find((v) => v.g === used?.g) ?? rest.find((v) => v.g === "x") ?? used;
+  const production = list.productions.find((p) => p.id !== first.production) ?? list.productions[0];
+  const seed = Math.floor(Math.random() * 2_000_000_000);
+  return { ...soundOf(seed, { ...list, voices: voice ? [voice] : list.voices }, { ...out, production: production.id, voice: voice?.id ?? "" }), seed };
+}
+
 const BASE_AVOID = "mumbled lyrics, slurred words, robotic voice, spoken word, off-key singing, generic background music";
 
 /** The music prompt from Claude's pick (falls back to the first on the list when an id is unknown). */

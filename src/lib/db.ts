@@ -65,6 +65,12 @@ export interface GenTask {
   old?: string[];
 }
 
+/** The sound of the second version and its task. url is set once it is stored. */
+export interface GenAlt extends Pick<GenState, "style" | "negative" | "bpm" | "key" | "meter" | "production" | "voice" | "seed" | "preview_seconds"> {
+  task: GenTask;
+  url?: string;
+}
+
 /** Automatic song state (orders.gen, from 008_preview.sql). See lib/songgen.ts. */
 export interface GenState {
   stage: "tekst" | "glazba" | "gotovo" | "rucno";
@@ -91,6 +97,16 @@ export interface GenState {
   mini_rest_lyrics?: string;
   preview?: GenTask;
   full?: GenTask;
+  /** The recipient's name as it goes after "za" (accusative: Ljerka → Ljerku). */
+  name_acc?: string;
+  /** Second version of the preview: the same lyrics with another arrangement and singer. */
+  alt?: GenAlt;
+  /** The version the buyer took ("b" = alt; missing = the first one). */
+  pick?: "b";
+  /** What the buyer wrote on the gift page (/poklon). */
+  gift?: { from?: string; message?: string };
+  /** Goes up with every save, so two requests never overwrite each other's changes (patchGen). */
+  v?: number;
   /** Bought the lyrics PDF add-on (config/packages LYRICS_PDF). */
   pdf?: boolean;
   error?: string;
@@ -226,7 +242,14 @@ export async function getOrder(id: string): Promise<OrderRow | null> {
   return rows[0] ?? null;
 }
 
-/** Marks a pending order as paid. Returns the updated row, or null if it was missing or already paid. */
+/** Like getOrder, but throws when the database can't be read, so a payment is never mistaken for an unknown order. */
+export async function getOrderOrThrow(id: string): Promise<OrderRow | null> {
+  const res = await rest(`orders?id=eq.${encodeURIComponent(dbId(id))}&select=*`);
+  if (!res.ok) throw new Error(`[db] read failed: ${res.status}`);
+  return ((await res.json()) as OrderRow[])[0] ?? null;
+}
+
+/** Marks a pending order as paid. Returns the updated row, or null if it was already paid. Throws when the save fails. */
 export async function markPaid(id: string): Promise<OrderRow | null> {
   const res = await rest(`orders?id=eq.${encodeURIComponent(dbId(id))}&status=eq.ceka_uplatu`, {
     method: "PATCH",
@@ -234,8 +257,7 @@ export async function markPaid(id: string): Promise<OrderRow | null> {
     body: JSON.stringify({ status: "placeno", paid_at: new Date().toISOString() }),
   });
   if (!res.ok) {
-    console.error("[db] update failed:", res.status, await res.text());
-    return null;
+    throw new Error(`[db] marking paid failed: ${res.status} ${(await res.text()).slice(0, 200)}`);
   }
   const rows = (await res.json()) as OrderRow[];
   return rows[0] ?? null;
@@ -309,6 +331,48 @@ export async function patchOrder(id: string, patch: Record<string, unknown>, whe
   }
   const rows = (await res.json()) as OrderRow[];
   return rows[0] ?? null;
+}
+
+/**
+ * Saves orders.gen made from `row`. Returns null when someone else saved it since the row was read (or the save
+ * failed): the caller then leaves it to the next check, or reads the order again.
+ */
+export const patchGen = (row: OrderRow, gen: GenState, extra: Record<string, unknown> = {}, where = "") =>
+  patchOrder(row.id, { ...extra, gen: { ...gen, v: (row.gen?.v ?? 0) + 1 } }, `gen->>v=${row.gen?.v ? `eq.${row.gen.v}` : "is.null"}${where && `&${where}`}`);
+
+/** Reads the order, applies `change` and saves it, again when someone else was faster. Null: nothing to change or not saved. */
+export async function editGen(
+  id: string,
+  change: (row: OrderRow) => { gen: GenState; extra?: Record<string, unknown> } | null,
+  where = "",
+): Promise<OrderRow | null> {
+  for (let i = 0; i < 5; i++) {
+    const row = await getOrder(id);
+    const next = row && change(row);
+    if (!next) return null;
+    const won = await patchGen(row, next.gen, next.extra, where);
+    if (won) return won;
+  }
+  return null;
+}
+
+/** Automatic orders of the last days that may still need work: a preview or a paid song that isn't stored yet. */
+export async function unfinishedOrders(): Promise<OrderRow[]> {
+  const since = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const q = new URLSearchParams({
+    select: "*",
+    gen: "not.is.null",
+    song_url: "is.null",
+    or: `(and(status.eq.ceka_uplatu,preview_url.is.null,created_at.gte."${since}"),and(status.neq.ceka_uplatu,paid_at.gte."${since}"))`,
+    order: "created_at.asc",
+    limit: "50",
+  });
+  const res = await rest(`orders?${q}`);
+  if (!res.ok) {
+    console.error("[db] unfinished list failed:", res.status, await res.text());
+    return [];
+  }
+  return (await res.json()) as OrderRow[];
 }
 
 /** Number of orders matching PostgREST filters (for the generation limits). -1 when the count failed. */

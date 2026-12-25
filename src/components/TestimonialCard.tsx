@@ -3,7 +3,7 @@ import type { Testimonial } from "@/config/testimonials";
 
 export function Stars({ n = 5, className = "size-5" }: { n?: number; className?: string }) {
   return (
-    <div className="flex gap-0.5" aria-label={`${n} od 5 zvjezdica`}>
+    <div className="flex gap-0.5" role="img" aria-label={`${n} od 5 zvjezdica`}>
       {Array.from({ length: 5 }, (_, s) => (
         <Star key={s} className={`${className} ${s < n ? "fill-amber text-amber" : "fill-line text-line"}`} aria-hidden="true" />
       ))}
@@ -22,13 +22,17 @@ export function Avatar({ name, className = "size-9" }: { name?: string; classNam
   );
 }
 
-/** One review card: stars, the customer's words, their name underneath like a quote's author. */
+/** One review card: stars (only when the customer gave them), the customer's words, their name underneath like a quote's author. */
 export function TestimonialCard({ t }: { t: Testimonial }) {
   return (
     <figure className="relative flex h-full flex-col rounded-3xl border border-line bg-white p-6 shadow-[0_14px_40px_-28px_rgba(27,21,18,0.35)]">
       <Quote className="absolute right-5 top-5 size-8 text-amber-soft" aria-hidden="true" />
-      <Stars n={t.stars ?? 5} />
-      <blockquote className="mt-4 flex-1 leading-relaxed text-ink text-pretty">„{t.text}”</blockquote>
+      {t.stars && (
+        <div className="mb-4">
+          <Stars n={t.stars} />
+        </div>
+      )}
+      <blockquote className="flex-1 pr-8 leading-relaxed text-ink text-pretty">„{t.text}”</blockquote>
       <figcaption className="mt-5 flex items-center gap-3 border-t border-line pt-4">
         <Avatar name={t.name} />
         <span>

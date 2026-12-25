@@ -31,6 +31,14 @@ export const products: Product[] = [
     preset: { occasion: "Rođendan", video: true },
   },
   {
+    id: "ljubav",
+    icon: "heart",
+    title: "Pjesma za godišnjicu i ljubav",
+    description: "Za godišnjicu braka ili veze, Valentinovo ili samo zato. Vaša priča i vaše fore, s njegovim ili njezinim imenom u refrenu.",
+    includes: ["Vaša priča u tekstu", "Video po želji"],
+    preset: { occasion: "Godišnjica / Ljubav", video: true },
+  },
+  {
     id: "pozivnica",
     icon: "party",
     title: "Video pozivnica",
@@ -49,16 +57,6 @@ export const products: Product[] = [
     preset: { occasion: "Pitalica za kumstvo", video: true },
   },
   {
-    id: "bozic",
-    icon: "gift",
-    title: "Božićne i blagdanske čestitke",
-    description:
-      "Blagdanska pjesma s imenima i obiteljskim forama, za obiteljsku grupu ili kao poklon u zadnji tren. Stiže na mail, bez dostave i gužve, uz hitnu izradu i isti dan.",
-    includes: ["Blagdanska pjesma", "Video čestitka", "Moguće isti dan"],
-    href: "/bozicna-video-cestitka",
-    preset: { occasion: "Blagdanska čestitka", video: true },
-  },
-  {
     id: "tvrtke",
     icon: "briefcase",
     title: "Pjesme i jinglovi za tvrtke",
@@ -69,12 +67,14 @@ export const products: Product[] = [
     preset: { occasion: "Jingle za tvrtku", musicStyle: "Moderni Jingle", video: true },
   },
   {
-    id: "ljubav",
-    icon: "heart",
-    title: "Pjesma za ljubav",
-    description: "Za godišnjicu, Valentinovo ili samo zato. Vaša priča i vaše fore, s njegovim ili njezinim imenom u refrenu.",
-    includes: ["Vaša priča u tekstu", "Video po želji"],
-    preset: { occasion: "Godišnjica / Ljubav", video: true },
+    id: "bozic",
+    icon: "gift",
+    title: "Božićne i blagdanske čestitke",
+    description:
+      "Blagdanska pjesma s imenima i obiteljskim forama, za obiteljsku grupu ili kao poklon u zadnji tren. Stiže na mail, bez dostave i gužve, uz hitnu izradu i isti dan.",
+    includes: ["Blagdanska pjesma", "Video čestitka", "Moguće isti dan"],
+    href: "/bozicna-video-cestitka",
+    preset: { occasion: "Blagdanska čestitka", video: true },
   },
 ];
 

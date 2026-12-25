@@ -25,7 +25,8 @@ export interface Package {
   /** Only offered while the holiday offer (siteConfig.sale) runs. */
   seasonal?: boolean;
   /**
-   * Regular price, shown struck through while the holiday sale (siteConfig.sale) runs; hidden after it.
+   * Regular price, shown struck through while the sale (siteConfig.sale) runs. When the sale ends this IS the price
+   * again, so the deadline on the site is true. To keep the lower price for good, delete `was` (and the sale claim).
    * EU price rules: this must be the lowest price charged in the 30 days before the sale.
    */
   was?: number;
@@ -73,7 +74,7 @@ export const PACKAGES: Package[] = [
     delivery: "isti dan",
     video: true,
     express: true,
-    badge: "Najpopularnije",
+    badge: "Preporučujemo",
   },
   {
     id: "pozivnica",
@@ -110,13 +111,12 @@ export const PACKAGES: Package[] = [
     cta: "2 pjesme",
     name: "2 pjesme",
     price: 25,
-    was: 30,
     short: "Dvije osobe, dvije pjesme s videom",
     includes: ["Dvije pjesme, svaka sa svojim imenom", "Animirani video za obje", "Hitna izrada uključena"],
     delivery: "isti dan",
     video: true,
     express: true,
-    badge: "Božićna ponuda",
+    badge: "Uz akciju",
     seasonal: true,
     twoPeople: true,
   },
@@ -139,13 +139,18 @@ export const LYRICS_PDF = {
 export const hasLyricsPdf = (r: { package?: string | null; story?: string | null; gen?: { pdf?: boolean } | null }) =>
   !!r.gen?.pdf || LYRICS_PDF.includedIn.includes(packageOfRow(r)?.id as PackageId);
 
-export const packageById = (id: string | null | undefined) => PACKAGES.find((p) => p.id === id);
+/** A package at the price that applies now: the sale price while the sale runs, the regular one after it. */
+const priced = (p: Package, on: boolean): Package => (on || !p.was ? p : { ...p, price: p.was, was: undefined });
 
-/** Packages on offer right now (the seasonal bundle only while the holiday offer runs). */
+export const packageById = (id: string | null | undefined): Package | undefined => {
+  const p = PACKAGES.find((x) => x.id === id);
+  return p && priced(p, saleOn());
+};
+
 /** Packages on offer now: seasonal ones only during the sale, and struck-through prices only during the sale. */
 export const availablePackages = (now?: Date): Package[] => {
   const on = saleOn(now);
-  return PACKAGES.filter((p) => !p.seasonal || on).map((p) => (on || !p.was ? p : { ...p, was: undefined }));
+  return PACKAGES.filter((p) => !p.seasonal || on).map((p) => priced(p, on));
 };
 
 /** Lowest price on offer, for "već od 7 €". */

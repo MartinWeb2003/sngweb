@@ -4,7 +4,7 @@
  * visit counts, not only visitors who accepted cookies. Never sends anything the visitor typed. Client only.
  */
 
-export type ClientEvent = "pageview" | "form_view" | "form_start" | "package_pick" | "form_step" | "preview_view" | "preview_play" | "preview_end" | "preview_buy" | "preview_inapp" | "checkout_back";
+export type ClientEvent = "pageview" | "form_view" | "form_start" | "package_pick" | "form_step" | "preview_view" | "preview_play" | "preview_end" | "preview_buy" | "preview_inapp" | "preview_version" | "preview_why" | "checkout_back" | "gift_view" | "gift_play" | "gift_share";
 
 let pageviews = 0;
 
@@ -14,7 +14,8 @@ export function track(name: ClientEvent, props?: Record<string, string | number 
     const entry = name === "pageview" && pageviews++ === 0;
     const body = JSON.stringify({
       n: name,
-      p: location.pathname,
+      // A gift page address opens the song, so only "/poklon" is recorded.
+      p: location.pathname.startsWith("/poklon/") ? "/poklon" : location.pathname,
       e: entry || undefined,
       // Where the visit came from: only on the first page view of a visit.
       r: entry ? document.referrer || undefined : undefined,

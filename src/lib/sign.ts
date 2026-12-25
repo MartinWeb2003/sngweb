@@ -43,6 +43,30 @@ export function verifyPay(orderId: string, token: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** The buyer's own page after paying: the song, download and the gift page settings. */
+export function songPageUrl(orderId: string) {
+  const id = dbId(orderId);
+  return `${siteConfig.siteUrl}/hvala?id=${encodeURIComponent(id)}&t=${signPay(id)}`;
+}
+
+const GIFT_SIG = 16;
+const signGift = (id: string) => createHmac("sha256", secret()!).update(`gift:${id}`).digest("base64url").slice(0, GIFT_SIG);
+
+/** The page the buyer sends to the recipient. Its own signature, so it never opens the order or the payment. */
+export function giftUrl(orderId: string) {
+  const id = dbId(orderId);
+  return `${siteConfig.siteUrl}/poklon/${encodeURIComponent(`${id}-${signGift(id)}`)}`;
+}
+
+/** Order id from a gift page code, or null when the signature is wrong. */
+export function giftOrderId(code: string): string | null {
+  const id = code.slice(0, -(GIFT_SIG + 1));
+  if (!secret() || !id) return null;
+  const a = Buffer.from(signGift(id));
+  const b = Buffer.from(code.slice(-GIFT_SIG));
+  return a.length === b.length && timingSafeEqual(a, b) ? id : null;
+}
+
 /** Lasting pay link for e-mails and the "čeka uplatu" bar: opens a fresh Stripe Checkout every time. */
 /** The lyrics PDF of a paid order (/api/pjesma/tekst), signed with the pay token. */
 export function lyricsPdfUrl(orderId: string) {

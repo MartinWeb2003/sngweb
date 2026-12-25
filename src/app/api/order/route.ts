@@ -10,7 +10,9 @@ import { openCheckout, paymentProvider } from "@/lib/checkout";
 import { requestContext, sendCapiEvent } from "@/lib/meta-capi";
 import { recordEvent, requestFacts } from "@/lib/analytics-server";
 import { orderEventId, priceLines, totalOf, validateOrder } from "@/lib/order";
+import { forWhom } from "@/lib/names";
 import { DEFAULT_PACKAGE, packageById } from "@/config/packages";
+import { readTestName, TEST_PRICE } from "@/lib/test-order";
 import type { OrderPayload, OrderResponse } from "@/types/order";
 
 /** Writing the lyrics runs after the response (after()), and takes up to a minute. */
@@ -101,6 +103,10 @@ export async function POST(req: Request) {
     customerPhone: str(raw.customerPhone, 20) || undefined,
   };
 
+  // Secret test code in the name field: 0,50 €, labelled TEST, no ad tracking (lib/test-order.ts).
+  const test = readTestName(order.recipientName);
+  if (test) Object.assign(order, { recipientName: test.name, customerName: test.code });
+
   // Honeypot filled in → pretend success, send nothing.
   if (str(raw.website)) {
     return json({ ok: true, orderId: newOrderId(), total: 0, lines: [], emailed: false });
@@ -144,7 +150,7 @@ export async function POST(req: Request) {
     Object.assign(order, { package: song.id, video: song.video, express: song.express });
   }
 
-  const lines = priceLines(order); // server-side price, never trust the client total
+  const lines = test ? [{ label: "TEST", price: TEST_PRICE }] : priceLines(order); // server-side price, never trust the client total
   const total = totalOf(lines);
 
   // Save the order as "čeka uplatu". Retry on the rare order-ID collision.
@@ -165,7 +171,7 @@ export async function POST(req: Request) {
   }
 
   // Meta Conversions API: same event ids as the browser pixel fires before the redirect to payment.
-  if (tracking.tracking_consent) {
+  if (tracking.tracking_consent && !test) {
     const ctx = {
       ip: tracking.client_ip ?? undefined,
       ua: tracking.client_ua ?? undefined,
@@ -192,7 +198,7 @@ export async function POST(req: Request) {
   }
 
   const provider = paymentProvider();
-  if (stored && total > 0) {
+  if (stored && total > 0 && !test) {
     const facts = requestFacts(req);
     after(() => recordEvent({ name: "order", path: "/", props: { iznos: total, video: order.video, express: order.express, tok: flow }, ...facts }));
   }
@@ -204,13 +210,13 @@ export async function POST(req: Request) {
     if (auto && stored) {
       // The page the buyer waits on: it shows progress, then plays the preview and the packages.
       after(() => startPreview(orderId));
-      return json({ ok: true, orderId, total, lines, emailed: false, preview: true, previewPage: previewPageUrl(orderId), provider });
+      return json({ ok: true, orderId, total, lines, emailed: false, preview: true, previewPage: previewPageUrl(orderId), provider, test: !!test });
     }
     const input = { orderId, order, lines, total };
     const ownerSent = await sendMail({ to: ownerAddress(), replyTo: order.customerEmail, ...previewOwnerEmail(input) });
     if (!ownerSent && process.env.RESEND_API_KEY && !stored) return json({ ok: false, error: `Narudžbu nismo uspjeli poslati. ${tryAgain}` }, 502);
     const emailed = await sendMail({ to: order.customerEmail, replyTo: ownerAddress(), ...previewReceivedEmail(input) });
-    return json({ ok: true, orderId, total, lines, emailed, preview: true, provider });
+    return json({ ok: true, orderId, total, lines, emailed, preview: true, provider, test: !!test });
   }
 
   // PayPal / Stripe: nothing is confirmed here. The order waits unpaid in the database, nobody gets an
@@ -222,14 +228,14 @@ export async function POST(req: Request) {
     if (!stored) return json({ ok: false, error: `Narudžbu trenutno ne možemo zaprimiti. ${tryAgain}` }, 503);
     const payUrl = await openCheckout({
       orderId,
-      recipientName: order.recipientName,
+      song: `Pjesma ${forWhom(order.recipientName)}`,
       customerEmail: order.customerEmail,
       lines,
     });
     if (!payUrl) return json({ ok: false, error: `Plaćanje se trenutno ne može otvoriti, narudžba nije poslana. ${tryAgain}` }, 502);
     if (total > 0) after(() => scheduleReminders(orderId, order, total));
     const payLink = confirmEnabled() ? payLinkUrl(orderId) : payUrl;
-    return json({ ok: true, orderId, total, lines, emailed: false, payUrl, payLink, provider });
+    return json({ ok: true, orderId, total, lines, emailed: false, payUrl, payLink, provider, test: !!test });
   }
 
   // Revolut: no automatic payment confirmation exists, so the owner gets the order now (marked unpaid,
@@ -253,5 +259,5 @@ export async function POST(req: Request) {
   const emailed = await sendMail({ to: order.customerEmail, replyTo: ownerAddress(), ...customer });
   if (stored && emailed && total > 0) after(() => scheduleReminders(orderId, order, total));
 
-  return json({ ok: true, orderId, total, lines, emailed, payUrl: revolutPayUrl(orderId), payLink: revolutPayUrl(orderId), provider });
+  return json({ ok: true, orderId, total, lines, emailed, payUrl: revolutPayUrl(orderId), payLink: revolutPayUrl(orderId), provider, test: !!test });
 }

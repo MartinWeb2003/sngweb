@@ -17,7 +17,8 @@ export const stripe = () => (client ??= new Stripe(process.env.STRIPE_SECRET_KEY
 
 export interface CheckoutInput {
   orderId: string;
-  recipientName: string;
+  /** What is bought, e.g. "Pjesma za Ljerku". */
+  song: string;
   customerEmail: string;
   /** What to charge, one checkout line each (from priceLines, or the saved total for the pay-later link). */
   lines: OrderLine[];
@@ -43,7 +44,7 @@ export async function createCheckout(o: CheckoutInput): Promise<string | null> {
         price_data: {
           currency: "eur",
           unit_amount: Math.round(l.price * 100),
-          product_data: i === 0 ? { name: `Pjesma za ${o.recipientName}`.slice(0, 120), description: l.label } : { name: l.label },
+          product_data: i === 0 ? { name: o.song.slice(0, 120), description: l.label } : { name: l.label },
         },
       })),
       success_url: `${base}/hvala?id=${encodeURIComponent(id)}&session_id={CHECKOUT_SESSION_ID}`,

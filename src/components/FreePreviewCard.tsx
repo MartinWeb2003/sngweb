@@ -1,5 +1,5 @@
 import { Headphones, PencilLine, ThumbsUp } from "lucide-react";
-import { saleOn, siteConfig } from "@/config/site";
+import { siteConfig } from "@/config/site";
 
 /**
  * Hero card while prices are kept for the preview page: the free preview in three steps, with a "besplatno"
@@ -42,11 +42,6 @@ export function FreePreviewCard({ className = "" }: { className?: string }) {
           ))}
         </ol>
         <p className="bg-cream-2 px-5 py-2.5 text-center text-sm font-semibold">Ne trebaš karticu. Bez obveze.</p>
-        {saleOn() && (
-          <p className="bg-night px-5 py-2 text-center text-sm font-semibold text-white">
-            🎄 <span className="text-amber">{siteConfig.sale.name}</span> do {siteConfig.sale.endsLabel}
-          </p>
-        )}
       </div>
     </div>
   );

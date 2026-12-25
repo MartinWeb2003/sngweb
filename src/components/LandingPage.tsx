@@ -55,10 +55,6 @@ export function LandingPage({ slug }: { slug: string }) {
           bigTitle={false}
         />
 
-        <ProductShowcase highlight={l.product} />
-        <HowItWorks />
-        {showPrices() && <Pricing />}
-        <Testimonials />
         {siteConfig.orderMode === "form" ? (
           <OrderWizard
             checkout={paymentProvider()}
@@ -69,6 +65,10 @@ export function LandingPage({ slug }: { slug: string }) {
         ) : (
           <OrderGuide defaultOccasion={l.defaultOccasion} defaultVideo={l.defaultVideo} />
         )}
+        <HowItWorks />
+        {showPrices() && <Pricing />}
+        <Testimonials />
+        <ProductShowcase highlight={l.product} />
         <Guarantee />
         <Faq />
         <CtaSection />

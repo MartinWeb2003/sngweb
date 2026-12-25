@@ -1,7 +1,7 @@
 import "server-only";
 import { siteConfig } from "@/config/site";
 import { hasLyricsPdf } from "@/config/packages";
-import { getOrder, keepFile, patchOrder, type GenState, type GenTask, type OrderRow } from "./db";
+import { editGen, getOrder, keepFile, patchGen, patchOrder, unfinishedOrders, type GenAlt, type GenState, type GenTask, type OrderRow } from "./db";
 import { genFailedOwnerEmail, songOwnerEmail, songReadyEmail } from "./email";
 import { cancelMails, ownerAddress, sendMail } from "./mail";
 import { sendPreviewMails } from "./preview-mail";
@@ -38,16 +38,35 @@ const FRESH_S = 8;
 
 const webhookUrl = (id: string) => `${siteConfig.siteUrl}/api/pjesma/runware?id=${encodeURIComponent(id)}&t=${signPay(id)}`;
 
-async function saveGen(row: OrderRow, gen: GenState, extra: Record<string, unknown> = {}, where = "") {
-  return patchOrder(row.id, { gen, ...extra }, where);
+const saveGen = patchGen;
+
+/** The second version's sound on top of the shared lyrics. */
+const withAlt = (gen: GenState, a: GenAlt): GenState => ({
+  ...gen,
+  style: a.style,
+  negative: a.negative,
+  bpm: a.bpm,
+  key: a.key,
+  meter: a.meter,
+  production: a.production,
+  voice: a.voice,
+  seed: a.seed,
+  preview_seconds: a.preview_seconds,
+});
+
+/** The version the buyer took: its preview file and sound, which the full song continues. */
+function taken(row: OrderRow): { row: OrderRow; gen: GenState } {
+  const gen = row.gen!;
+  return gen.pick === "b" && gen.alt?.url ? { row: { ...row, preview_url: gen.alt.url }, gen: withAlt(gen, gen.alt) } : { row, gen };
 }
 
 /** Hands the preview over to the owner (manual flow) and tells them why. */
 async function toManual(row: OrderRow, reason: string) {
   console.error(`[gen] ${row.id} preview → manual: ${reason}`);
-  const gen: GenState = { ...(row.gen ?? { at: now() }), stage: "rucno", at: now(), error: reason.slice(0, 300) };
   // Only the request that flips the stage sends the e-mail.
-  const updated = await saveGen(row, gen, {}, "gen->>stage=neq.rucno");
+  const updated = await editGen(row.id, (r) =>
+    r.preview_url || r.gen?.stage === "rucno" ? null : { gen: { ...r.gen, stage: "rucno", at: now(), error: reason.slice(0, 300) } },
+  );
   if (updated) await sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...genFailedOwnerEmail(updated, "pregled", reason) });
 }
 
@@ -78,7 +97,7 @@ async function retry(row: OrderRow, kind: "preview" | "full", reason: string): P
   console.warn(`[gen] ${row.id} ${kind} retry ${next.old!.length}: ${reason}`);
   const hook = webhookUrl(row.id);
   // If this fails too, the next check sees it and uses the next try.
-  await (kind === "preview" ? submitPreview(gen, hook, next.uuid) : submitFull(row, gen, hook, next.uuid)).catch((e) =>
+  await (kind === "preview" ? submitPreview(gen, hook, next.uuid) : submitFull(taken(row).row, taken(row).gen, hook, next.uuid)).catch((e) =>
     console.error(`[gen] ${row.id} ${kind} retry not accepted:`, e instanceof Error ? e.message : e),
   );
   return true;
@@ -94,19 +113,30 @@ export async function startPreview(orderId: string) {
   const seed = newSeed();
   row = (await saveGen(row, { stage: "tekst", at: now(), seed })) ?? row;
   try {
-    const lyrics = await writeLyrics(row, seed);
+    const { lyrics, alt } = await writeLyrics(row, seed);
     const gen: GenState = { ...lyrics, seed, stage: "glazba", at: now() };
     gen.preview_seconds = previewSeconds(gen);
     const id = row.id;
-    const uuid = await twice(() => submitPreview(gen, webhookUrl(id)));
-    await saveGen(row, { ...gen, preview: { uuid, at: now(), status: "running" } });
+    // Two versions at once: the buyer picks a favourite instead of deciding about the only one.
+    const second: GenState = { ...gen, ...alt };
+    second.preview_seconds = previewSeconds(second);
+    const [uuid, altUuid] = await Promise.all([
+      twice(() => submitPreview(gen, webhookUrl(id))),
+      submitPreview(second, webhookUrl(id)).catch(() => null), // a bonus: the order goes on without it
+    ]);
+    const task = (u: string): GenTask => ({ uuid: u, at: now(), status: "running" });
+    const saved = await saveGen(row, { ...gen, preview: task(uuid), ...(altUuid && { alt: { ...alt, preview_seconds: second.preview_seconds, task: task(altUuid) } }) });
+    if (!saved) throw new Error("spremanje pregleda nije uspjelo");
   } catch (e) {
-    await toManual(row, e instanceof Error ? e.message : String(e));
+    await toManual((await getOrder(orderId)) ?? row, e instanceof Error ? e.message : String(e));
     return;
   }
   // Finish it here too, so the preview is stored and e-mailed even if the buyer closes the page
   // and Runware's webhook never arrives (that is how PJ-4852 got stuck).
-  await follow(orderId, async (r) => (await advancePreview(r)).stage === "glazba");
+  await follow(orderId, async (r) => {
+    const s = await previewStatus(r);
+    return s.stage === "glazba" || s.alt === "running";
+  });
 }
 
 const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
@@ -133,6 +163,45 @@ export type PreviewState =
   | { stage: "rucno" }
   | { stage: "none" };
 
+/** Both versions moved forward: where the preview stands, and whether the second version is on its way or ready. */
+export async function previewStatus(row: OrderRow): Promise<PreviewState & { alt: "none" | "running" | "ready" }> {
+  const state = await advancePreview(row);
+  const pending = row.gen?.alt && !row.gen.alt.url && row.gen.alt.task.status === "running";
+  // Read again: the first version may just have been saved.
+  const fresh = pending ? ((await getOrder(row.id)) ?? row) : row;
+  return { ...state, alt: await advanceAlt(fresh) };
+}
+
+/** Moves the second version forward. One retry, and when it doesn't work out it just isn't offered. */
+async function advanceAlt(row: OrderRow): Promise<"none" | "running" | "ready"> {
+  const gen = row.gen;
+  const a = gen?.alt;
+  if (!gen || !a || gen.stage === "rucno") return "none";
+  if (a.url) return "ready";
+  if (a.task.status === "failed") return "none";
+  const r = await songResult(a.task);
+  if (r.state === "done") {
+    const url = (await keepFile(r.url, "pregledi", `${row.id}-${crypto.randomUUID().slice(0, 12)}.mp3`)) ?? r.url;
+    return (await saveGen(row, { ...gen, alt: { ...a, url, task: { ...a.task, status: "done" } } })) ? "ready" : "running";
+  }
+  if (r.state === "running" && ageS(a.task.at) < STUCK_S) return "running";
+  if (a.task.old?.length) {
+    await saveGen(row, { ...gen, alt: { ...a, task: { ...a.task, status: "failed" } } });
+    return "none";
+  }
+  const task: GenTask = { uuid: crypto.randomUUID(), at: now(), status: "running", old: [a.task.uuid] };
+  if (await saveGen(row, { ...gen, alt: { ...a, task } })) await submitPreview(withAlt(gen, a), webhookUrl(row.id), task.uuid).catch(() => {});
+  return "running";
+}
+
+/** The first version can't be made: the second one takes its place, if there is one (or it is still coming). */
+async function takeAlt(row: OrderRow): Promise<PreviewState | null> {
+  const gen = row.gen!;
+  const a = gen.alt;
+  if (a?.url) return finishPreview(row, { ...withAlt(gen, a), alt: undefined }, a.url);
+  return a?.task.status === "running" ? { stage: "glazba", seconds: 0 } : null;
+}
+
 /** Moves the preview forward (stores it and e-mails it when Runware is done) and reports where it stands. */
 export async function advancePreview(row: OrderRow): Promise<PreviewState> {
   if (row.preview_url) return { stage: "gotovo", url: row.preview_url };
@@ -153,9 +222,14 @@ export async function advancePreview(row: OrderRow): Promise<PreviewState> {
   if (!task) return { stage: "glazba", seconds: 0, ...words };
   const r = await songResult(task);
   const making: PreviewState = { stage: "glazba", seconds: Math.round(ageS(task.at)), ...words };
+  // Stuck or failed while the second version is ready: the buyer hears that one now instead of waiting for retries.
+  const trouble = r.state === "failed" || (r.state === "running" && ageS(task.at) > STUCK_S);
+  if (trouble && gen.alt?.url) return (await takeAlt(row)) ?? making;
   if (r.state === "running") {
     if (ageS(task.at) > STUCK_S && (await retry(row, "preview", "zapelo"))) return making;
     if (ageS(task.at) > MUSIC_TIMEOUT_S) {
+      const other = await takeAlt(row);
+      if (other) return other;
       await toManual(row, "glazba nije stigla na vrijeme");
       return { stage: "rucno" };
     }
@@ -163,13 +237,20 @@ export async function advancePreview(row: OrderRow): Promise<PreviewState> {
   }
   if (r.state === "failed") {
     if (await retry(row, "preview", r.error)) return making;
+    const other = await takeAlt(row);
+    if (other) return other;
     await toManual(row, `Runware: ${r.error}`);
     return { stage: "rucno" };
   }
 
   // Done: keep the file ourselves (Runware links expire), then e-mail it, once.
   const url = (await keepFile(r.url, "pregledi", `${row.id}-${crypto.randomUUID().slice(0, 12)}.mp3`)) ?? r.url;
-  const done: GenState = { ...gen, stage: "gotovo", preview: { ...task, status: "done" } };
+  return finishPreview(row, { ...gen, preview: { ...task, status: "done" } }, url);
+}
+
+/** Stores the finished preview with the order and e-mails it, once. */
+async function finishPreview(row: OrderRow, gen: GenState, url: string): Promise<PreviewState> {
+  const done: GenState = { ...gen, stage: "gotovo" };
   const won = await saveGen(row, done, { preview_url: url, preview_sent_at: now() }, "preview_url=is.null");
   if (!won) {
     const fresh = await getOrder(row.id);
@@ -184,20 +265,51 @@ export async function advancePreview(row: OrderRow): Promise<PreviewState> {
 export const autoFullPossible = (row: OrderRow) =>
   genEnabled() && row.flow === "preview" && row.gen?.stage === "gotovo" && !!row.preview_url && !!row.gen.rest_lyrics;
 
-/** After payment: extend the preview into the full song. Returns false when it couldn't start (owner is told). */
-export async function startFull(row: OrderRow): Promise<boolean> {
-  const gen = row.gen!;
-  try {
-    const uuid = await twice(() => submitFull(row, gen, webhookUrl(row.id)));
-    await saveGen(row, { ...gen, full: { uuid, at: now(), status: "running" } });
-    return true;
-  } catch (e) {
-    const reason = e instanceof Error ? e.message : String(e);
-    console.error(`[gen] ${row.id} full song failed to start: ${reason}`);
-    await saveGen(row, { ...gen, full: { uuid: "", at: now(), status: "failed", error: reason } });
-    await sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...genFailedOwnerEmail(row, "pjesma", reason) });
-    return false;
-  }
+/**
+ * After payment: extend the preview the buyer took into the full song. The task is saved before it is sent, so it can't
+ * get lost; if Runware doesn't take it, the next check sends it again. False when it couldn't be saved (checkUnfinished
+ * then starts it later).
+ */
+export async function startFull(paid: OrderRow): Promise<boolean> {
+  const task: GenTask = { uuid: crypto.randomUUID(), at: now(), status: "running" };
+  const row = await editGen(paid.id, (r) => (r.gen && !r.gen.full ? { gen: { ...r.gen, full: task } } : null), "song_url=is.null");
+  if (!row) return !!(await getOrder(paid.id))?.gen?.full;
+  const t = taken(row);
+  await twice(() => submitFull(t.row, t.gen, webhookUrl(row.id), task.uuid)).catch((e) =>
+    console.error(`[gen] ${row.id} full song not accepted yet:`, e instanceof Error ? e.message : e),
+  );
+  return true;
+}
+
+/**
+ * Safety net: previews and paid songs nobody is watching any more (the page is closed and the background work ran out
+ * of time or crashed). Runs from /api/pjesma/provjera and, while there are visitors, from the statistics beacon.
+ */
+export async function checkUnfinished() {
+  if (!genEnabled()) return;
+  await Promise.all(
+    (await unfinishedOrders()).map(async (row) => {
+      try {
+        if (row.status === "ceka_uplatu") {
+          if (row.gen?.stage === "tekst" || row.gen?.stage === "glazba") await previewStatus(row);
+        } else if (row.gen?.full) {
+          if (row.gen.full.status === "running") await advanceFull(row);
+        } else if (row.status === "placeno" && ageS(row.paid_at ?? undefined) > 60 && autoFullPossible(row)) {
+          await startFull(row);
+        }
+      } catch (e) {
+        console.error(`[gen] ${row.id} check failed:`, e instanceof Error ? e.message : e);
+      }
+    }),
+  );
+}
+
+let lastCheck = 0;
+/** At most once a minute per server instance. */
+export async function checkUnfinishedSometimes() {
+  if (Date.now() - lastCheck < 60_000) return;
+  lastCheck = Date.now();
+  await checkUnfinished().catch((e) => console.error("[gen] check failed:", e instanceof Error ? e.message : e));
 }
 
 export type SongState = { stage: "none" | "running" | "failed" } | { stage: "gotovo"; url: string };
@@ -211,7 +323,9 @@ export async function advanceFull(row: OrderRow): Promise<SongState> {
   if (task.status === "failed") return { stage: "failed" };
 
   const fail = async (reason: string) => {
-    const updated = await saveGen(row, { ...gen, full: { ...task, status: "failed", error: reason } }, {}, "song_url=is.null&gen->full->>status=neq.failed");
+    const updated = await editGen(row.id, (r) =>
+      r.song_url || r.gen?.full?.uuid !== task.uuid || r.gen.full.status === "failed" ? null : { gen: { ...r.gen, full: { ...task, status: "failed", error: reason } } },
+    );
     if (updated) await sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...genFailedOwnerEmail(updated, "pjesma", reason) });
     return { stage: "failed" } as const;
   };
@@ -225,7 +339,10 @@ export async function advanceFull(row: OrderRow): Promise<SongState> {
   const url = await keepFile(r.url, "pjesme", `${row.id}-${crypto.randomUUID()}.mp3`);
   if (!url) return fail("spremanje pjesme nije uspjelo (pokreni supabase/008_preview.sql)");
   const won = await saveGen(row, { ...gen, full: { ...task, status: "done" } }, { song_url: url, song_sent_at: now() }, "song_url=is.null");
-  if (!won) return { stage: "gotovo", url: (await getOrder(row.id))?.song_url ?? url };
+  if (!won) {
+    const saved = (await getOrder(row.id))?.song_url;
+    return saved ? { stage: "gotovo", url: saved } : { stage: "running" }; // saved by another request, or try again
+  }
   const pdfUrl = hasLyricsPdf(won) ? lyricsPdfUrl(won.id) : undefined;
   await Promise.all([
     sendMail({ to: won.customer_email, replyTo: ownerAddress(), ...songReadyEmail(won, url, gen.title, pdfUrl) }),

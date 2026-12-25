@@ -4,6 +4,7 @@ import { occasionCategory, siteConfig } from "@/config/site";
 import type { OrderRow } from "./db";
 import { capiEnabled, sendCapiEvent } from "./meta-capi";
 import { orderEventId } from "./order";
+import { isTestOrder } from "./test-order";
 
 /**
  * Server-side "Purchase" for Meta, sent when the owner marks an order paid ("Potvrdi uplatu" in the order
@@ -13,7 +14,7 @@ import { orderEventId } from "./order";
  * click (or moving the card back and forth) is deduplicated by Meta.
  */
 export async function sendPurchaseEvent(row: OrderRow): Promise<boolean> {
-  if (!capiEnabled() || !row.tracking_consent) return false;
+  if (!capiEnabled() || !row.tracking_consent || isTestOrder(row)) return false;
   return sendCapiEvent({
     name: "Purchase",
     eventId: orderEventId("purchase", row.id),

@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { siteConfig } from "@/config/site";
 import { cleanStory, packageOfRow } from "@/config/packages";
 import { formatDateHr, orDefault } from "./order";
-import { shortlist, soundOf, type Shortlist } from "./sound";
+import { otherSound, shortlist, soundOf, type Shortlist } from "./sound";
 import { countOrders, dbEnabled, type GenState, type OrderRow } from "./db";
 
 /**
@@ -52,6 +52,11 @@ const LYRICS_SCHEMA = {
   type: "object",
   properties: {
     title: { type: "string", description: "Kratak naslov pjesme na hrvatskom." },
+    name_accusative: {
+      type: "string",
+      description:
+        "The recipient's name exactly as the buyer wrote it, only in the Croatian accusative, as it stands after 'Pjesma za': Ljerka → Ljerku, Marko → Marka, baka Mara → baku Maru, Ana i Ivan → Anu i Ivana, Ines → Ines. Nothing else added.",
+    },
     production: { type: "string", description: "The id of the production you chose from the list in the message." },
     voice: { type: "string", description: "The id of the singer you chose from the list in the message." },
     arrangement: {
@@ -76,7 +81,7 @@ const LYRICS_SCHEMA = {
     },
     mini_rest_lyrics: { type: "string", description: "Short ending for a 75 s version, after the first chorus and verse: the [chorus] again and an [outro] line." },
   },
-  required: ["title", "production", "voice", "arrangement", "custom_sound", "custom_bpm", "preview_lyrics", "rest_lyrics", "mini_rest_lyrics"],
+  required: ["title", "name_accusative", "production", "voice", "arrangement", "custom_sound", "custom_bpm", "preview_lyrics", "rest_lyrics", "mini_rest_lyrics"],
   additionalProperties: false,
 } as const;
 
@@ -178,7 +183,8 @@ export async function writeLyrics(row: OrderRow, seed: number) {
     messages.push({ role: "assistant", content: out.raw }, { role: "user", content: `Tekst je pregust za pjevanje. Ispravi:\n- ${problems.join("\n- ")}\nVrati cijeli JSON ponovno.` });
     out = await ask(messages).catch(() => out);
   }
-  return { ...clean(out.parsed), ...soundOf(seed, list, out.parsed) };
+  const sound = soundOf(seed, list, out.parsed);
+  return { lyrics: { ...clean(out.parsed), name_acc: accusative(row.recipient_name, out.parsed.name_accusative), ...sound }, alt: otherSound(list, sound, out.parsed) };
 }
 
 async function ask(messages: Anthropic.Beta.BetaMessageParam[]) {
@@ -197,8 +203,20 @@ async function ask(messages: Anthropic.Beta.BetaMessageParam[]) {
   return { raw, parsed: JSON.parse(raw) as Lyrics };
 }
 
+/** Claude's accusative, but only when it is plainly the same name (same words, same beginnings). */
+export function accusative(name: string, acc?: string) {
+  const a = acc?.trim().split(/\s+/) ?? [];
+  const n = name.trim().split(/\s+/);
+  const same = a.length === n.length && n.every((w, i) => {
+    const stem = Math.max(1, Math.min(3, w.length - 2));
+    return a[i].slice(0, stem).toLowerCase() === w.slice(0, stem).toLowerCase() && Math.abs(a[i].length - w.length) <= 3;
+  });
+  return same ? a.join(" ") : undefined;
+}
+
 interface Lyrics {
   title: string;
+  name_accusative?: string;
   production: string;
   voice: string;
   arrangement: string;

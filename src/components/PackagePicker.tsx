@@ -45,7 +45,7 @@ export function PackagePicker({
                     p.seasonal ? "bg-ink text-white" : "bg-amber text-ink"
                   }`}
                 >
-                  {p.seasonal ? "🎄 " : ""}
+                  {p.seasonal ? "🎉 " : ""}
                   {p.badge}
                 </span>
               )}

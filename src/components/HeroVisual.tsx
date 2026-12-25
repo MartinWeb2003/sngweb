@@ -68,7 +68,7 @@ export function HeroVisual({ poster, posterAlt, bubbles, video }: Props) {
   });
 
   return (
-    <div ref={ref} className="relative mx-auto w-full max-w-[19rem] [perspective:1000px]">
+    <div ref={ref} className="relative mx-auto w-full max-w-[14rem] sm:max-w-[19rem] [perspective:1000px]">
       <div className="will-change-transform" style={layer(-0.06, 14, 2)}>
         <div className="animate-phone-in rounded-[2.5rem] bg-ink p-2.5 shadow-[0_30px_60px_-20px_rgba(27,21,18,0.55)]">
           <div className="relative aspect-[9/16] overflow-hidden rounded-[2rem] bg-night">
