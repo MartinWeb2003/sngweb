@@ -6,13 +6,13 @@ import { Lock } from "lucide-react";
  * so the text can't be read from the page source.
  */
 
-const LABEL: Record<string, string> = { chorus: "Refren", verse: "Strofa", bridge: "Prijelaz", outro: "Kraj" };
+const LABEL: Record<string, string> = { chorus: "Refren", verse: "Strofa", "pre-chorus": "Prije refrena", bridge: "Prijelaz", outro: "Kraj" };
 
 function sections(lyrics: string) {
   const out: { label: string; lines: string[] }[] = [];
   for (const raw of lyrics.split(/\r?\n/)) {
     const line = raw.trim();
-    const tag = line.match(/^\[([a-z]+)/i)?.[1]?.toLowerCase();
+    const tag = line.match(/^\[([a-z-]+)/i)?.[1]?.toLowerCase();
     if (tag) {
       out.push({ label: LABEL[tag] ?? "", lines: [] });
       continue;

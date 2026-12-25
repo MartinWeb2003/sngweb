@@ -1,7 +1,7 @@
 import "server-only";
 import { siteConfig } from "@/config/site";
 import { hasLyricsPdf } from "@/config/packages";
-import { editGen, getOrder, keepFile, patchGen, patchOrder, unfinishedOrders, type GenAlt, type GenState, type GenTask, type OrderRow } from "./db";
+import { editGen, getOrder, keepFile, opensQuietly, patchGen, patchOrder, unfinishedOrders, type GenAlt, type GenState, type GenTask, type OrderRow } from "./db";
 import { genFailedOwnerEmail, songOwnerEmail, songReadyEmail } from "./email";
 import { cancelMails, ownerAddress, sendMail } from "./mail";
 import { sendPreviewMails } from "./preview-mail";
@@ -25,7 +25,7 @@ const now = () => new Date().toISOString();
 const ageS = (iso?: string) => (iso ? (Date.now() - new Date(iso).getTime()) / 1000 : Infinity);
 
 /** Lyrics should take under a minute; music ~15 to 60 s plus queue. Past these, give up and hand over. */
-const LYRICS_TIMEOUT_S = 150;
+const LYRICS_TIMEOUT_S = 210; // writing takes 45 to 70 s, twice that with a rewrite
 const MUSIC_TIMEOUT_S = 6 * 60;
 /**
  * Runware now and then fails a job or never finishes it, and the same job works on the next try. Songs normally take
@@ -33,6 +33,8 @@ const MUSIC_TIMEOUT_S = 6 * 60;
  */
 const STUCK_S = 75;
 const MAX_RETRIES = 2;
+/** New takes when the singer comes in too late (about 10 s each); the last one is used whatever it is like. */
+const MAX_RETAKES = 2;
 /** A task sent this recently may not be known to Runware yet, so its errors don't count. */
 const FRESH_S = 8;
 
@@ -50,6 +52,8 @@ const withAlt = (gen: GenState, a: GenAlt): GenState => ({
   meter: a.meter,
   production: a.production,
   voice: a.voice,
+  arc: a.arc,
+  directions: a.directions,
   seed: a.seed,
   preview_seconds: a.preview_seconds,
 });
@@ -90,7 +94,7 @@ async function retry(row: OrderRow, kind: "preview" | "full", reason: string): P
   const task = gen[kind]!;
   const old = task.old ?? [];
   if (old.length >= MAX_RETRIES) return false;
-  const next: GenTask = { uuid: crypto.randomUUID(), at: now(), status: "running", old: [...old, task.uuid] };
+  const next: GenTask = { uuid: crypto.randomUUID(), at: now(), status: "running", old: [...old, task.uuid], ...(task.retakes && { retakes: task.retakes }) };
   const where = `gen->${kind}->>uuid=eq.${task.uuid}&${kind === "preview" ? "preview_url" : "song_url"}=is.null`;
   const won = await saveGen(row, { ...gen, [kind]: next }, {}, where);
   if (!won) return true; // someone else is already on it
@@ -101,6 +105,14 @@ async function retry(row: OrderRow, kind: "preview" | "full", reason: string): P
     console.error(`[gen] ${row.id} ${kind} retry not accepted:`, e instanceof Error ? e.message : e),
   );
   return true;
+}
+
+/** A new take with another seed when the preview opens without the singer: the buyer should hear the name at once. */
+async function retake(task: GenTask, url: string): Promise<{ seed: number; task: GenTask } | null> {
+  const n = task.retakes ?? 0;
+  if (n >= MAX_RETAKES || !(await opensQuietly(url))) return null;
+  console.warn(`[gen] quiet opening, new take ${n + 1}`);
+  return { seed: newSeed(), task: { uuid: crypto.randomUUID(), at: now(), status: "running", retakes: n + 1 } };
 }
 
 /** Starting a song: a second go after a moment when Runware doesn't accept it. */
@@ -115,6 +127,7 @@ export const markWriting = (orderId: string) =>
 
 /** Right after a preview order is saved: write the lyrics, then start the preview at Runware. */
 export async function startPreview(orderId: string) {
+  const started = Date.now();
   let row = await getOrder(orderId);
   if (!row) return;
   row = (await markWriting(orderId)) ?? (await getOrder(orderId)) ?? row;
@@ -143,7 +156,7 @@ export async function startPreview(orderId: string) {
   await follow(orderId, async (r) => {
     const s = await previewStatus(r);
     return s.stage === "glazba" || s.alt === "running";
-  });
+  }, 280 - (Date.now() - started) / 1000); // the function itself ends after 300 s
 }
 
 const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
@@ -188,6 +201,12 @@ async function advanceAlt(row: OrderRow): Promise<"none" | "running" | "ready"> 
   if (a.task.status === "failed") return "none";
   const r = await songResult(a.task);
   if (r.state === "done") {
+    const again = await retake(a.task, r.url);
+    if (again) {
+      const alt: GenAlt = { ...a, ...again };
+      if (await saveGen(row, { ...gen, alt })) await submitPreview(withAlt(gen, alt), webhookUrl(row.id), again.task.uuid).catch(() => {});
+      return "running";
+    }
     const url = (await keepFile(r.url, "pregledi", `${row.id}-${crypto.randomUUID().slice(0, 12)}.mp3`)) ?? r.url;
     return (await saveGen(row, { ...gen, alt: { ...a, url, task: { ...a.task, status: "done" } } })) ? "ready" : "running";
   }
@@ -196,7 +215,7 @@ async function advanceAlt(row: OrderRow): Promise<"none" | "running" | "ready"> 
     await saveGen(row, { ...gen, alt: { ...a, task: { ...a.task, status: "failed" } } });
     return "none";
   }
-  const task: GenTask = { uuid: crypto.randomUUID(), at: now(), status: "running", old: [a.task.uuid] };
+  const task: GenTask = { uuid: crypto.randomUUID(), at: now(), status: "running", old: [a.task.uuid], ...(a.task.retakes && { retakes: a.task.retakes }) };
   if (await saveGen(row, { ...gen, alt: { ...a, task } })) await submitPreview(withAlt(gen, a), webhookUrl(row.id), task.uuid).catch(() => {});
   return "running";
 }
@@ -248,6 +267,13 @@ export async function advancePreview(row: OrderRow): Promise<PreviewState> {
     if (other) return other;
     await toManual(row, `Runware: ${r.error}`);
     return { stage: "rucno" };
+  }
+
+  const again = await retake(task, r.url);
+  if (again) {
+    const next: GenState = { ...gen, seed: again.seed, preview: again.task };
+    if (await saveGen(row, next, {}, "preview_url=is.null")) await submitPreview(next, webhookUrl(row.id), again.task.uuid).catch(() => {});
+    return making;
   }
 
   // Done: keep the file ourselves (Runware links expire), then e-mail it, once.

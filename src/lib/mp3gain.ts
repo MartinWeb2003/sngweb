@@ -11,11 +11,12 @@ const BITRATES = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 3
 const RATES = [44100, 48000, 32000];
 
 /** Returns a louder copy, or the input itself when it isn't a plain MPEG-1 Layer III file we fully understand. */
-export function louderMp3(input: Uint8Array, steps = SONG_GAIN_STEPS): Uint8Array {
+export function louderMp3(input: Uint8Array, steps = SONG_GAIN_STEPS, onGain?: (second: number, gain: number) => void): Uint8Array {
   const out = new Uint8Array(input);
   let pos = 0;
   if (out[0] === 0x49 && out[1] === 0x44 && out[2] === 0x33) pos = 10 + ((out[6] << 21) | (out[7] << 14) | (out[8] << 7) | out[9]); // ID3v2
   let frames = 0;
+  let time = 0;
 
   while (pos + 4 <= out.length) {
     if (out[pos] === 0x54 && out[pos + 1] === 0x41 && out[pos + 2] === 0x47) break; // "TAG" (ID3v1) at the end
@@ -38,12 +39,29 @@ export function louderMp3(input: Uint8Array, steps = SONG_GAIN_STEPS): Uint8Arra
       const word = (out[at] << 8) | out[at + 1];
       const gain = (word >> shift) & 0xff;
       if (!gain) continue; // silence, or the Xing/Info header frame
+      onGain?.(Math.floor(time), gain);
       const next = (word & ~(0xff << shift)) | (Math.min(255, gain + steps) << shift);
       out[at] = next >> 8;
       out[at + 1] = next & 0xff;
     }
     frames++;
+    time += 1152 / rate;
     pos += size;
   }
   return frames > 10 ? out : input;
+}
+
+/**
+ * Whether the song opens without the singer. With some seeds ACE-Step plays 5 to 10 s of quiet music before the first
+ * word, whatever the prompt says. The volume numbers give it away: in 78 test previews (26 Dec 2026) the first three
+ * seconds were 17 dB or more below the rest of the song in all 18 such openings, and never more than 13 dB otherwise.
+ */
+export function quietOpening(input: Uint8Array): boolean {
+  const seconds: number[][] = [];
+  louderMp3(input, 0, (sec, gain) => (seconds[sec] ??= []).push(gain));
+  const level = (gains: number[]) => 20 * Math.log10(gains.reduce((sum, g) => sum + 2 ** (g / 4), 0) / gains.length);
+  const rest = Array.from(seconds, (x) => x ?? []).slice(8).filter((x) => x.length).map(level).sort((a, b) => a - b);
+  if (rest.length < 10) return false; // too short, or not a file we can read
+  const start = seconds.slice(0, 3).flat();
+  return !start.length || level(start) - rest[rest.length >> 1] < -15;
 }

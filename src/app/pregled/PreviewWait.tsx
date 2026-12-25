@@ -18,7 +18,7 @@ const MESSAGES: Record<"tekst" | "glazba", (name: string) => string[]> = {
 };
 
 /** Rough stage lengths in seconds, only for the progress fill (it never reaches 100 % before the song is there). */
-const EXPECT = { tekst: 35, glazba: 45 };
+const EXPECT = { tekst: 50, glazba: 30 };
 
 const STEPS = [
   { key: "tekst", icon: PenLine, label: "Tekst" },

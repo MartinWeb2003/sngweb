@@ -1,13 +1,14 @@
+import { ANGLES, BACKINGS, FRAMES, SHAPES, TWISTS, suits, type Idea, type Mood } from "./song-ideas";
+
 /**
  * The sound of a song: who sings it and how it is produced.
  *
  * Left to itself Claude described nearly every song the same way ("warm female lead vocal, soft piano, acoustic guitar",
- * G major), so the songs came out alike. Here every style has several clearly different productions and there is a cast
- * of singers. For each order the code draws a small random shortlist, Claude picks what suits the story, and tempo,
- * key and metre are drawn from the chosen production. The music prompt is then put together from these fixed texts.
- *
- * Descriptions are written like the captions ACE-Step was trained on: whole sentences that name the instruments, the
- * groove, the room and how the song grows. No real artists.
+ * G major), so the songs came out alike. Here every style has many clearly different productions and there is a cast
+ * of singers. For each order the code draws a small random shortlist (skipping what the same buyer already got), and
+ * Claude writes a full brief for THIS story from it, like the hand-written prompts of our first songs: the scene, the
+ * singer's age and way of telling it, what each instrument does, the backing vocals and how the song grows.
+ * Tempo, key and metre are drawn from the chosen production. No real artists.
  */
 
 export interface Production {
@@ -88,6 +89,60 @@ export const PRODUCTIONS: Record<string, Production[]> = {
       keys: ["A minor", "B minor", "E minor"],
       avoid: "piano ballad, orchestral strings, accordion",
     },
+    {
+      id: "trap-pop",
+      fits: "mladi, fore, dopisivanje, ironija; brze rime i melodičan refren",
+      sound:
+        "A bouncy melodic trap pop song with a gliding 808 bass, crisp hi-hat rolls, a bright plucked synth motif and finger snaps. Deadpan rhythmic verses against a sugary, tuneful chorus.",
+      bpm: [136, 148],
+      keys: ["F minor", "A minor", "C# minor"],
+      avoid: "accordion, folk, rock guitar, ballad, orchestra",
+    },
+    {
+      id: "narodnjak-fest",
+      fits: "tulum do jutra, rodbina, mame i tete, temperament",
+      sound:
+        "A theatrical Balkan pop folk hit with fast accordion runs, clarinet trills, darbuka and punchy drums, minor-key verse opening into a triumphant chorus. Handclaps and big drama played with a wink.",
+      bpm: [118, 130],
+      keys: ["A minor", "E minor", "D minor"],
+      avoid: "piano ballad, indie folk, jazz, soft pads",
+    },
+    {
+      id: "country-voznja",
+      fits: "slobodnjaci, auti, ceste, majstori, psi",
+      sound:
+        "A rowdy country road song with twangy telecaster, train-beat snare, fiddle fills, slapped upright bass and a harmonica answering the singer. Dusty, grinning and quick on its feet.",
+      bpm: [116, 130],
+      keys: ["A major", "E major", "G major"],
+      avoid: "synth, edm, accordion, brass band",
+    },
+    {
+      id: "rockabilly",
+      fits: "šarmeri, ples, stari auti, okrugli rođendani",
+      sound:
+        "A fifties rock and roll number with slap double bass, twangy hollow-body guitar, boogie piano, brushed shuffle drums and a honking tenor sax. Diner jukebox energy with hand claps.",
+      bpm: [150, 166],
+      keys: ["A major", "E major", "C major"],
+      avoid: "synth, edm, accordion, strings, trap",
+    },
+    {
+      id: "eurodance-90",
+      fits: "generacija devedesetih, nostalgija, plesni podij",
+      sound:
+        "A shameless 90s eurodance track with a pounding kick, offbeat bass, rave piano stabs, bright saw synth hook and a sky-high chorus. Neon, sweaty and nostalgic.",
+      bpm: [130, 140],
+      keys: ["A minor", "G minor", "E minor"],
+      avoid: "accordion, acoustic guitar, folk, ballad",
+    },
+    {
+      id: "ciganski-swing",
+      fits: "šarm, kava, putovanja, vragolasti parovi",
+      sound:
+        "A quick gypsy jazz tune with two percussive acoustic guitars, a dancing violin, clarinet and bouncing double bass, no drums. Cobbled street cafe, nimble and mischievous.",
+      bpm: [120, 136],
+      keys: ["D minor", "G minor", "A minor"],
+      avoid: "synth, electronic drums, rock guitar, edm",
+    },
   ],
   "Emotivna balada": [
     {
@@ -146,6 +201,52 @@ export const PRODUCTIONS: Record<string, Production[]> = {
       keys: ["G major", "C major", "F major"],
       avoid: "drums, synth, piano, electric guitar",
     },
+    {
+      id: "gitara-solo",
+      fits: "iskreno, blisko, malo riječi; pismo nekome",
+      sound:
+        "A naked singer-songwriter ballad: one fingerpicked nylon guitar with string squeaks, a soft foot tap and a quiet harmonium entering in the chorus. Sung as if across a kitchen table, no polish.",
+      bpm: [72, 84],
+      keys: ["G major", "D major", "C major"],
+      avoid: "drums, synth, piano, orchestra, choir",
+    },
+    {
+      id: "orkestar-film",
+      fits: "velike životne priče, roditelji, vjenčanje",
+      sound:
+        "A sweeping orchestral ballad with grand piano, full strings, French horns and timpani swells. Old cinema grandeur, a restrained verse and a chorus that opens like a curtain.",
+      bpm: [64, 76],
+      keys: ["Eb major", "C minor", "Ab major"],
+      avoid: "synth, electronic drums, accordion, ukulele",
+    },
+    {
+      id: "blues-kasno",
+      fits: "ironija, život, dugi brakovi, tvrdoglavi očevi",
+      sound:
+        "A slow late-night blues with a lazy shuffle on brushes, moaning electric guitar bends, barroom piano, Hammond swells and upright bass. Smoky, honest and a little crooked.",
+      bpm: [62, 74],
+      keys: ["A minor", "E minor", "G major"],
+      meter: 6,
+      avoid: "synth, edm, strings, accordion, choir",
+    },
+    {
+      id: "sevdah",
+      fits: "čežnja, bake i djedovi, stara ljubav, Bosna",
+      sound:
+        "A slow sevdah ballad with expressive accordion, violin, nylon guitar and soft double bass, free breathing phrases and long held notes over a minor harmony. Courtyard at night, deep and unashamed.",
+      bpm: [66, 78],
+      keys: ["D minor", "A minor", "E minor"],
+      avoid: "drums, synth, electric guitar, edm",
+    },
+    {
+      id: "akusticni-indie",
+      fits: "mladi parovi, putovanja, prijateljstvo",
+      sound:
+        "A delicate indie ballad with two layered acoustic guitars, glockenspiel, brushed drums arriving in the chorus and a warm cello line. Morning light, understated, growing step by step.",
+      bpm: [78, 90],
+      keys: ["E major", "A major", "F# minor"],
+      avoid: "brass, accordion, edm, heavy drums",
+    },
   ],
   "Pop / Zabavno": [
     {
@@ -202,6 +303,60 @@ export const PRODUCTIONS: Record<string, Production[]> = {
       keys: ["A major", "D major", "E minor"],
       avoid: "synth, edm, accordion, strings",
     },
+    {
+      id: "balkan-brass-pop",
+      fits: "ulica, grad, ljeto, humor",
+      sound:
+        "A bright pop song led by a small brass section and clarinet over a tight funk drum groove, round bass and offbeat guitar. Street festival colours in a polished pop chorus.",
+      bpm: [104, 116],
+      keys: ["D minor", "A minor", "G major"],
+      avoid: "piano ballad, edm, strings, metal",
+    },
+    {
+      id: "reggae-sunce",
+      fits: "opušteni ljudi, more, lijenost, odmor",
+      sound:
+        "A sunny reggae pop song with a deep melodic bass, offbeat organ and guitar skanks, rimshot drums, melodica and lazy harmonies. Barefoot, smiling, in no hurry at all.",
+      bpm: [76, 90],
+      keys: ["G major", "A major", "D major"],
+      avoid: "edm, accordion, orchestra, heavy guitar",
+    },
+    {
+      id: "disko-nu",
+      fits: "ples, sigurna u sebe, grad noću",
+      sound:
+        "A sleek nu-disco pop song with filtered guitar loops, rolling octave bass, crisp claps, sparkling strings and a euphoric falsetto hook on top. Mirror ball elegance.",
+      bpm: [114, 122],
+      keys: ["B minor", "F# minor", "D minor"],
+      avoid: "accordion, folk, acoustic ballad, brass band",
+    },
+    {
+      id: "bossa",
+      fits: "nježnost, kava, putovanja, zreli parovi",
+      sound:
+        "A soft bossa nova pop song with nylon guitar, brushed drums, shaker, round upright bass, flute and Rhodes piano. Breezy, clever and close to the ear.",
+      bpm: [116, 128],
+      keys: ["D major", "F major", "A minor"],
+      avoid: "edm, rock guitar, accordion, trap",
+    },
+    {
+      id: "klavirski-pop",
+      fits: "optimizam, prijateljstvo, škola, posao, novi početak",
+      sound:
+        "A galloping piano pop song with hammering upright piano chords, stomping kick, tambourine, handclaps and a soaring singalong chorus. Quirky, theatrical and full of forward motion.",
+      bpm: [120, 134],
+      keys: ["C major", "F major", "G major"],
+      avoid: "accordion, edm, trap, metal",
+    },
+    {
+      id: "mediteran-rock",
+      fits: "južnjački temperament, tvrdoglavi i dobri, more",
+      sound:
+        "A Mediterranean rock song with bouzouki riffs, chugging electric guitar, tight live drums and bass, and a salty chorus over ringing open chords. Sun on stone, wind in the sails.",
+      bpm: [108, 122],
+      keys: ["E minor", "A minor", "D minor"],
+      avoid: "edm, synth pads, jazz, trap",
+    },
   ],
   "Tamburaški / Narodno": [
     {
@@ -251,6 +406,42 @@ export const PRODUCTIONS: Record<string, Production[]> = {
       keys: ["E minor", "A minor", "D minor"],
       avoid: "soft ballad, synth pads, edm",
     },
+    {
+      id: "podravska-lagana",
+      fits: "stari kraj, djedovina, zahvala, zdravica",
+      sound:
+        "A mid-tempo tamburica toast song with rich brač harmony, bugarija on the offbeat, berde and a warm male group joining each second line. Long wooden table, raised glasses, dignified joy.",
+      bpm: [96, 110],
+      keys: ["G major", "C major", "D major"],
+      avoid: "synthesizer, electronic drums, edm, rock guitar",
+    },
+    {
+      id: "dalmatinska-fjera",
+      fits: "fešta na moru, konoba, susjedi, ribari",
+      sound:
+        "A lively Dalmatian feast song with mandolins, acoustic guitars, accordion, double bass and stomping claps, a harbour crowd singing thirds on the chorus. Salt, wine and laughter.",
+      bpm: [112, 126],
+      keys: ["G major", "D major", "A major"],
+      avoid: "synth, edm, trap, electric guitar, tamburica orchestra",
+    },
+    {
+      id: "medimurska",
+      fits: "nježno, sjever, majke i bake, jutro",
+      sound:
+        "A tender Međimurje-style folk song with cimbalom, violin, clarinet and soft bass, a winding old melody and long breathing lines. Morning mist over the river, simple and pure.",
+      bpm: [70, 84],
+      keys: ["A minor", "D minor", "E minor"],
+      avoid: "drums, synth, electric guitar, brass, edm",
+    },
+    {
+      id: "svadbeni-kolo",
+      fits: "svadba, kolo, cijela obitelj, brzina",
+      sound:
+        "A spinning wedding kolo with accordion and violin racing in unison, tapan, chopping guitar and double bass, stomps and whoops from the dancers. Breathless, dusty, joyful.",
+      bpm: [132, 146],
+      keys: ["D major", "G major", "A minor"],
+      avoid: "synth, piano, edm, ballad, pop production",
+    },
   ],
   "Dječja pjesmica": [
     {
@@ -290,6 +481,33 @@ export const PRODUCTIONS: Record<string, Production[]> = {
       keys: ["A major", "E major", "D major"],
       avoid: "dark, sad, slow ballad, adult romance",
     },
+    {
+      id: "dzungla",
+      fits: "životinje, dinosauri, istraživači",
+      sound:
+        "A jungle adventure children's song with marimba, congas, wooden flute, tuba and handclaps, and a kids' group echoing the leader line by line. Funny animals behind every bush.",
+      bpm: [108, 120],
+      keys: ["G major", "C major", "D minor"],
+      avoid: "dark, sad, slow ballad, heavy guitar",
+    },
+    {
+      id: "svemir",
+      fits: "svemir, roboti, izumitelji, laku noć avanture",
+      sound:
+        "A dreamy space children's song with bubbling analog synths, toy piano, soft electronic beat and twinkling bells, kids answering in the chorus. Rockets, stars and wide eyes.",
+      bpm: [98, 112],
+      keys: ["F major", "D major", "A major"],
+      avoid: "dark, aggressive, brass band, heavy guitar",
+    },
+    {
+      id: "cirkus",
+      fits: "šaljivdžije, ples, velika proslava",
+      sound:
+        "A tumbling circus song with accordion, xylophone, pizzicato strings, clarinet, cymbal crashes and a grinning tuba. Fast, dizzy and full of comic stops.",
+      bpm: [126, 140],
+      keys: ["C major", "G major", "A minor"],
+      avoid: "dark, sad, slow ballad, edm, rock guitar",
+    },
   ],
   "Moderni Jingle": [
     {
@@ -328,6 +546,24 @@ export const PRODUCTIONS: Record<string, Production[]> = {
       keys: ["D major", "G major", "A major"],
       avoid: "edm, dark, sad, heavy drums",
     },
+    {
+      id: "funk-jingle",
+      fits: "kreativne tvrtke, moda, ljepota, gastro",
+      sound:
+        "A slick funk jingle with slap bass, clavinet, tight horns and handclaps around one irresistible hook line. Confident, stylish and short-winded.",
+      bpm: [106, 116],
+      keys: ["E minor", "A minor", "D minor"],
+      avoid: "ballad, folk, accordion, sad",
+    },
+    {
+      id: "tamburica-jingle",
+      fits: "tradicija, vino, sir, seoski turizam",
+      sound:
+        "A cheerful tamburica jingle with brač melody, chopping bugarija, berde and a small singing group answering the brand name. Homemade, proud and catchy.",
+      bpm: [116, 128],
+      keys: ["G major", "D major", "C major"],
+      avoid: "edm, synth, trap, sad",
+    },
   ],
 };
 
@@ -335,21 +571,30 @@ const KIDS = "Dječja pjesmica";
 const FOLK = "Tamburaški / Narodno";
 
 export const VOICES: Voice[] = [
-  { id: "z-dubok-alt", g: "f", sound: "a mature woman with a dark, smoky low alto, unhurried and full of life experience" },
-  { id: "z-snazan-belt", g: "f", sound: "a powerful female belter with a big chest voice, bright edge and long soaring high notes" },
-  { id: "z-saptav", g: "f", sound: "a young woman with a breathy, close-miked whispery soprano, fragile and intimate" },
-  { id: "z-hrapav-rock", g: "f", noBallads: true, sound: "a raspy female rock singer with grit, cracks and attitude in her voice" },
-  { id: "z-kristal", g: "f", sound: "a crystal-clear high female soprano, light, agile and pure, almost without vibrato" },
-  { id: "z-soul", g: "f", sound: "a rich soulful female mezzo with melismatic runs, deep vibrato and gospel fire" },
-  { id: "z-narodni", g: "f", styles: [FOLK, "Veselo i zabavno"], sound: "a full-throated Balkan folk woman with ornamented phrasing, trills and an open, piercing tone" },
+  { id: "z-dubok-alt", g: "f", sound: "a mature woman around 55 with a dark, smoky low alto, unhurried and full of life experience" },
+  { id: "z-snazan-belt", g: "f", sound: "a powerful female belter in her 30s with a big chest voice, bright edge and long soaring high notes" },
+  { id: "z-saptav", g: "f", sound: "a young woman of about 22 with a breathy, close-miked whispery soprano, fragile and intimate" },
+  { id: "z-hrapav-rock", g: "f", noBallads: true, sound: "a raspy female rock singer around 35 with grit, cracks and attitude in her voice" },
+  { id: "z-kristal", g: "f", sound: "a crystal-clear high female soprano around 25, light, agile and pure, almost without vibrato" },
+  { id: "z-soul", g: "f", sound: "a rich soulful female mezzo around 40 with melismatic runs, deep vibrato and gospel fire" },
+  { id: "z-narodni", g: "f", styles: [FOLK, "Veselo i zabavno"], sound: "a full-throated Balkan folk woman around 45 with ornamented phrasing, trills and an open, piercing tone" },
   { id: "z-zaigran", g: "f", styles: [KIDS, "Moderni Jingle", "Pop / Zabavno", "Veselo i zabavno"], sound: "a perky, playful young woman with a bright, bubbly and comical delivery" },
-  { id: "m-bas", g: "m", sound: "a man with a very deep, velvety bass-baritone, slow, calm and close to the microphone" },
-  { id: "m-hrapav", g: "m", sound: "a gravelly, weathered male voice, rough as whisky and smoke, half growling the high notes" },
-  { id: "m-visoki-tenor", g: "m", sound: "a high, ringing male tenor with a clean, passionate top register and wide vibrato" },
-  { id: "m-falset", g: "m", styles: ["Pop / Zabavno", "Emotivna balada", "Veselo i zabavno"], sound: "a young man with an airy falsetto that floats above the beat, tender and modern" },
-  { id: "m-mladi-indie", g: "m", sound: "a boyish, slightly nasal young male indie singer, conversational, imperfect and charming" },
-  { id: "m-rock", g: "m", sound: "a full-throttle male rock singer with a strong, slightly distorted chest voice" },
-  { id: "m-narodni", g: "m", styles: [FOLK, "Veselo i zabavno", "Emotivna balada"], sound: "a hearty Slavonian folk man with a broad open tone, sobbing ornaments and tavern swagger" },
+  { id: "z-kazalisna", g: "f", styles: [FOLK, "Veselo i zabavno", "Pop / Zabavno"], sound: "a theatrical woman of 50 to 55 with a strong chest voice, half scolding and half laughing, a born storyteller" },
+  { id: "z-jazz", g: "f", styles: ["Pop / Zabavno", "Emotivna balada", "Veselo i zabavno", "Moderni Jingle"], sound: "a sly jazz woman in her 40s with a velvety mezzo, lazy timing and a smile at the end of the line" },
+  { id: "z-indie", g: "f", sound: "an unpolished indie girl around 28 with a slightly husky, conversational mezzo and small cracks when it matters" },
+  { id: "z-urbana", g: "f", noBallads: true, styles: ["Veselo i zabavno", "Pop / Zabavno", "Moderni Jingle"], sound: "a cool urban woman around 25 with a dry, rhythmic, half-rapped low voice and a suddenly melodic chorus" },
+  { id: "m-bas", g: "m", sound: "a man around 50 with a very deep, velvety bass-baritone, slow, calm and close to the microphone" },
+  { id: "m-hrapav", g: "m", sound: "a gravelly, weathered male voice around 55, rough as whisky and smoke, half growling the high notes" },
+  { id: "m-visoki-tenor", g: "m", sound: "a high, ringing male tenor around 35 with a clean, passionate top register and wide vibrato" },
+  { id: "m-falset", g: "m", styles: ["Pop / Zabavno", "Emotivna balada", "Veselo i zabavno"], sound: "a young man around 24 with an airy falsetto that floats above the beat, light and modern" },
+  { id: "m-mladi-indie", g: "m", sound: "a boyish, slightly nasal young male indie singer around 23, conversational, imperfect and charming" },
+  { id: "m-rock", g: "m", sound: "a full-throttle male rock singer around 38 with a strong, slightly distorted chest voice" },
+  { id: "m-narodni", g: "m", styles: [FOLK, "Veselo i zabavno", "Emotivna balada"], sound: "a hearty Slavonian folk man around 45 with a broad open tone, sobbing ornaments and tavern swagger" },
+  { id: "m-prijatelj", g: "m", sound: "an ordinary guy of 35 to 45 with a slightly raspy baritone, singing like he is telling a story to friends in a bar" },
+  { id: "m-crooner", g: "m", styles: ["Pop / Zabavno", "Emotivna balada", "Veselo i zabavno", "Moderni Jingle"], sound: "a smooth crooner around 45 with a round baritone, elegant phrasing and a raised eyebrow" },
+  { id: "m-djed", g: "m", styles: [FOLK, "Emotivna balada", "Pop / Zabavno"], sound: "an old man past 65 with a thin, trembling but proud voice that has sung at a hundred weddings" },
+  { id: "m-urbani", g: "m", styles: ["Veselo i zabavno", "Pop / Zabavno", "Moderni Jingle"], sound: "a cheeky urban young man with a tight rhythmic flow in the verses and a light melodic autotuned hook" },
+  { id: "m-primorac", g: "m", styles: [FOLK, "Emotivna balada", "Pop / Zabavno", "Veselo i zabavno"], sound: "a sunburnt Dalmatian man around 40 with a bright open tenor, long vowels and easy coastal charm" },
   { id: "z-mama", g: "f", styles: [KIDS], sound: "a smiling mother with a round, soft mezzo, singing as if telling a bedtime story" },
   { id: "z-crtic", g: "f", styles: [KIDS], sound: "a high, squeaky cartoon-character woman, full of giggles and funny accents" },
   { id: "m-tata", g: "m", styles: [KIDS], sound: "a relaxed young dad with a light, friendly tenor and a smile in his voice" },
@@ -357,24 +602,6 @@ export const VOICES: Voice[] = [
   { id: "x-djeca", g: "x", styles: [KIDS], sound: "a small group of happy children singing in unison with a young woman leading them" },
   { id: "m-prica", g: "m", styles: [KIDS, "Moderni Jingle"], sound: "a jolly male storyteller with a big round cartoonish baritone" },
   { id: "x-duet", g: "x", styles: ["Emotivna balada", "Pop / Zabavno", "Veselo i zabavno", FOLK], sound: "a duet: a low husky man and a bright clear woman trading lines and joining in harmony for the chorus" },
-];
-
-/** Shapes for the chorus, so not every song is four even lines with the same rhyme. */
-export const SHAPES = [
-  "Refren: 4 stiha, rima ABAB, izmjena dužih i kraćih stihova (8-6-8-6 slogova).",
-  "Refren: 4 stiha, rima AABB, svaki po 7 slogova, udarno.",
-  "Refren: 5 stihova, zadnji je vrlo kratak (3 do 4 sloga) i ponavlja glavnu misao.",
-  "Refren: 4 stiha; 2. i 4. stih su isti kratki pripjev (hook) od 4 do 6 slogova koji kupac može odmah pjevati.",
-  "Refren: 6 kratkih stihova (5 do 6 slogova), rima AABCCB, poskočno.",
-  "Refren: 4 stiha; ime se pjeva na početku 1. i 3. stiha, rima samo na 2. i 4.",
-];
-
-export const ANGLES = [
-  "Strofa je jedna konkretna scena, kao kadar iz filma: gdje su, što rade, što se čuje ili miriše.",
-  "Strofa niže male dokaze ljubavi ili karaktera, svaki stih druga sitnica iz priče.",
-  "Strofa kreće od prošlosti (kako je počelo) i završava danas.",
-  "Strofa kreće s nečim smiješnim ili neočekivanim iz priče, a zadnji stih iznenadi emocijom.",
-  "Strofa citira nešto što ta osoba stvarno govori ili radi, pa na to odgovara.",
 ];
 
 type Rng = () => number;
@@ -402,14 +629,21 @@ function sample<T>(r: Rng, xs: readonly T[], n: number): T[] {
   return a.slice(0, n);
 }
 
+/** A production with its own special moment and backing vocals, so two songs from the same production still differ. */
+export type Option = Production & { twist: Idea; backing: Idea };
+
 export interface Shortlist {
-  productions: Production[];
+  productions: Option[];
   voices: Voice[];
-  shape: string;
-  angle: string;
-  /** The buyer typed a style of their own: Claude describes it, the production only lends tempo and key. */
+  frames: Idea[];
+  shape: Idea;
+  angle: Idea;
+  /** The buyer typed a style of their own: Claude describes it, the production only lends key and avoid list. */
   custom?: string;
 }
+
+/** Ids this buyer already got (productions, singers, ideas), newest song first. */
+export type Used = readonly string[];
 
 /** "Glas: Ženski glas" as the order form writes it into the story. */
 export const wantedVoice = (story?: string | null): "f" | "m" | null => {
@@ -417,17 +651,44 @@ export const wantedVoice = (story?: string | null): "f" | "m" | null => {
   return v?.startsWith("žensk") ? "f" : v?.startsWith("mušk") ? "m" : null;
 };
 
+/** Random n, but what the buyer already got comes last (and of that, the longest ago first). */
+function fresh<T extends { id: string }>(r: Rng, xs: readonly T[], n: number, used: Used): T[] {
+  const age = (x: T) => {
+    const i = used.indexOf(x.id);
+    return i < 0 ? Infinity : i;
+  };
+  return sample(r, xs, xs.length)
+    .sort((a, b) => (age(a) === age(b) ? 0 : age(b) - age(a)))
+    .slice(0, n);
+}
+
+/** Ideas that would contradict the arrangement (the model gets worse when the prompt disagrees with itself). */
+const clashes = (p: Production, id: string) =>
+  (/(^|, )choir/.test(p.avoid) && id === "zbor-tiho") || ((/(^|, )drums/.test(p.avoid) || /no drums/.test(p.sound)) && ["late-drums", "crowd", "half-time"].includes(id));
+
+/** For Claude, so both versions of a song suit the same lyrics. */
+export const tempoOf = (p: Production) => (p.bpm[1] <= 90 ? "sporo" : p.bpm[1] <= 112 ? "srednje" : "brzo");
+
+const moodOf = (p: Production): Mood => (p.bpm[1] <= 100 ? "soft" : "fun");
+
 /** Draws what Claude may choose from. The buyer's style and voice are always respected. */
-export function shortlist(seed: number, o: { style?: string | null; occasion?: string | null; story?: string | null }): Shortlist {
+export function shortlist(seed: number, o: { style?: string | null; occasion?: string | null; story?: string | null }, used: Used = []): Shortlist {
   const r = rng(seed);
   const typed = o.style?.trim() ?? "";
   const known = Object.keys(PRODUCTIONS).find((k) => k.toLowerCase() === typed.toLowerCase()) ?? (/dje[cč]j/i.test(typed) ? KIDS : undefined);
   const custom = typed && !known ? typed : undefined;
   const style = known ?? (!custom && /jingle|reklam/i.test(o.occasion ?? "") ? "Moderni Jingle" : null);
   // No style chosen: one production from each of the adult styles, so Claude can match the story's mood.
-  const productions = style
-    ? sample(r, PRODUCTIONS[style], 3)
-    : sample(r, ["Veselo i zabavno", "Emotivna balada", "Pop / Zabavno", FOLK], 4).map((s) => pick(r, PRODUCTIONS[s]));
+  const drawn = style
+    ? fresh(r, PRODUCTIONS[style], 3, used)
+    : sample(r, ["Veselo i zabavno", "Emotivna balada", "Pop / Zabavno", FOLK], 4).map((s) => fresh(r, PRODUCTIONS[s], 1, used)[0]);
+  const taken: string[] = [];
+  const own = <T extends Idea & { mood: "fun" | "soft" | "any" }>(xs: readonly T[], p: Production): Idea => {
+    const x = fresh(r, xs.filter(suits(moodOf(p))).filter((i) => !taken.includes(i.id) && !clashes(p, i.id)), 1, used)[0];
+    taken.push(x.id);
+    return x;
+  };
+  const productions = drawn.map((p) => ({ ...p, twist: own(TWISTS, p), backing: own(BACKINGS, p) }));
 
   // Without a chosen style a ballad is always among the productions, so it counts as a possible ballad too.
   const ballad = custom ? /balad/i.test(custom) : !style || style === "Emotivna balada";
@@ -435,56 +696,104 @@ export function shortlist(seed: number, o: { style?: string | null; occasion?: s
   const fits = VOICES.filter((v) => !(ballad && v.noBallads) && (style === KIDS ? v.styles?.includes(KIDS) : !v.styles || (style ? v.styles.includes(style) : adult.some((s) => v.styles!.includes(s)))));
   const g = wantedVoice(o.story);
   let voices: Voice[];
-  if (g) voices = sample(r, fits.filter((v) => v.g === g), 3);
+  if (g) voices = fresh(r, fits.filter((v) => v.g === g), 3, used);
   else {
     // Free choice: a coin decides which gender leads the list, the other one stays possible if the story needs it.
     const lead = r() < 0.5 ? "f" : "m";
-    voices = [...sample(r, fits.filter((v) => v.g === lead || v.g === "x"), 2), ...sample(r, fits.filter((v) => v.g !== lead && v.g !== "x"), 1)];
+    voices = [...fresh(r, fits.filter((v) => v.g === lead || v.g === "x"), 3, used), ...fresh(r, fits.filter((v) => v.g !== lead && v.g !== "x"), 2, used)];
   }
-  return { productions, voices, shape: pick(r, SHAPES), angle: pick(r, ANGLES), ...(custom && { custom }) };
+
+  const slow = style === "Emotivna balada" || (custom && ballad);
+  const frames = fresh(r, FRAMES.filter((f) => !(slow ? f.mood === "fun" : style && f.mood === "soft")), 4, used);
+  return { productions, voices, frames, shape: fresh(r, SHAPES, 1, used)[0], angle: fresh(r, ANGLES, 1, used)[0], ...(custom && { custom }) };
+}
+
+/**
+ * One word in a section tag: "[Chorus - anthemic]". Only these: with longer directions ("bouncy unison kids, claps")
+ * the model sang the directions themselves in 2 of 6 test songs (25 Dec 2026). The details belong in the brief.
+ */
+export const DIRECTIONS = ["anthemic", "energetic", "explosive", "powerful", "emotional", "playful", "rhythmic", "intimate", "soft", "melancholic", "dreamy", "building"] as const;
+export const DIRECTED = ["chorus", "verse", "verse2", "prechorus", "bridge", "final", "outro"] as const;
+export type Directions = Partial<Record<(typeof DIRECTED)[number], string>>;
+
+/** One version of the song as Claude describes it. */
+export interface Version {
+  production: string;
+  voice: string;
+  brief: string;
+  arc: string;
+  directions: Directions;
 }
 
 export interface Sound {
   production: string;
   voice: string;
   style: string;
+  /** How the whole song grows: only for the full song, the 45 s preview has no bridge or last chorus. */
+  arc?: string;
+  directions?: Directions;
   negative: string;
   bpm: number;
   key: string;
   meter?: number;
 }
 
-/**
- * The sound of the second version: the next arrangement and singer on the same shortlist, so it differs from the first.
- * The singer keeps the gender (the lyrics may say "volio" or "voljela"); without one that fits, the same singer stays.
- */
-export function otherSound(list: Shortlist, first: Sound, out: { custom_sound?: string; custom_bpm?: number }) {
-  const used = VOICES.find((v) => v.id === first.voice);
-  const rest = list.voices.filter((v) => v.id !== first.voice);
-  const voice = rest.find((v) => v.g === used?.g) ?? rest.find((v) => v.g === "x") ?? used;
-  const production = list.productions.find((p) => p.id !== first.production) ?? list.productions[0];
-  const seed = Math.floor(Math.random() * 2_000_000_000);
-  return { ...soundOf(seed, { ...list, voices: voice ? [voice] : list.voices }, { ...out, production: production.id, voice: voice?.id ?? "" }), seed };
-}
-
 const BASE_AVOID = "mumbled lyrics, slurred words, robotic voice, spoken word, off-key singing, generic background music";
+const CLEAR = "The singing is in Croatian, up front in the mix, every word intelligible.";
 
-/** The music prompt from Claude's pick (falls back to the first on the list when an id is unknown). */
-export function soundOf(seed: number, list: Shortlist, out: { production: string; voice: string; arrangement?: string; custom_sound?: string; custom_bpm?: number }): Sound {
+const plain = (s: string | undefined, max: number) => (s ?? "").replace(/[[\]\r\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+
+const cleanDirections = (d: Directions | undefined): Directions =>
+  Object.fromEntries(DIRECTED.map((k) => [k, d?.[k]]).filter(([, w]) => (DIRECTIONS as readonly (string | undefined)[]).includes(w)));
+
+/** The finished sound of one version. Without a usable brief the prompt is put together from the fixed descriptions. */
+export function soundOf(seed: number, list: Shortlist, out: Partial<Version> & { custom_bpm?: number }): Sound {
   const p = list.productions.find((x) => x.id === out.production) ?? list.productions[0];
   const v = list.voices.find((x) => x.id === out.voice) ?? list.voices[0];
   const r = rng(seed ^ 0x5bd1e995);
-  const own = list.custom ? out.custom_sound?.trim().slice(0, 600) : "";
-  const ownBpm = own && out.custom_bpm ? Math.min(170, Math.max(56, Math.round(out.custom_bpm))) : 0;
+  const bpm = list.custom && out.custom_bpm ? Math.min(170, Math.max(56, Math.round(out.custom_bpm))) : 0;
   const other = v.g === "f" ? "male lead vocal, " : v.g === "m" ? "female lead vocal, " : "";
   const lead = v.g === "f" ? "Female lead vocal" : v.g === "m" ? "Male lead vocal" : "Male and female lead vocals";
+  const brief = plain(out.brief, 1500);
+  // A brief that doesn't match the picked production or singer (unknown id) would contradict the rest of the prompt.
+  const ok = brief.length > 250 && v.id === out.voice && (!!list.custom || p.id === out.production);
+  const named = v.g === "x" ? /duet|male and female|female and male|children|kids/i.test(brief) : new RegExp(v.g === "f" ? "\\bfemale lead" : "\\bmale lead", "i").test(brief);
+  const style = ok ? `${named ? "" : `${lead}. `}${brief} ${CLEAR}` : `${list.custom ? `${list.custom}. ` : p.sound} ${lead}: ${v.sound}. ${CLEAR}`;
+  const rapped = !!list.custom && /rap|trap|hip|drill/i.test(list.custom);
   return {
-    production: own ? "vlastiti-stil" : p.id,
+    production: list.custom ? "vlastiti-stil" : p.id,
     voice: v.id,
-    style: `${own || p.sound} ${lead}: ${v.sound}. The singing is in Croatian, up front in the mix, every word intelligible. ${(out.arrangement ?? "").trim().slice(0, 400)}`.trim(),
-    negative: `${other}${own ? "" : `${p.avoid}, `}${BASE_AVOID}`,
-    bpm: ownBpm || Math.round(p.bpm[0] + r() * (p.bpm[1] - p.bpm[0])),
+    style,
+    ...(ok && { arc: plain(out.arc, 400), directions: cleanDirections(out.directions) }),
+    negative: `${other}${list.custom ? "" : `${p.avoid}, `}${rapped ? BASE_AVOID.replace("spoken word, ", "") : BASE_AVOID}`,
+    bpm: bpm || Math.round(p.bpm[0] + r() * (p.bpm[1] - p.bpm[0])),
     key: pick(r, p.keys),
-    ...(!own && p.meter && { meter: p.meter }),
+    ...(!list.custom && p.meter && { meter: p.meter }),
   };
+}
+
+/**
+ * The sound of the second version: another arrangement and another singer than the first. The singer keeps the gender
+ * (the lyrics may say "volio" or "voljela"; a duet or children leave that open); without another one, the same stays.
+ */
+export function otherSound(list: Shortlist, first: Sound, out: Partial<Version> & { custom_bpm?: number }) {
+  const used = VOICES.find((v) => v.id === first.voice);
+  const others = list.voices.filter((v) => v.id !== first.voice && (used?.g === "x" || v.g === used?.g || v.g === "x"));
+  const voice = others.find((v) => v.id === out.voice) ?? others[0] ?? used;
+  // The lyrics are written for the first tempo; much slower, they leave a wordless opening.
+  const rest = list.productions.filter((p) => p.id !== first.production).sort((a, b) => Math.abs(a.bpm[0] - first.bpm) - Math.abs(b.bpm[0] - first.bpm));
+  const production = rest.find((p) => p.id === out.production) ?? rest[0] ?? list.productions[0];
+  const seed = Math.floor(Math.random() * 2_000_000_000);
+  // Swapped by us: Claude's brief was written for something else, so it is left out.
+  const same = voice?.id === out.voice && (!!list.custom || production.id === out.production);
+  return {
+    ...soundOf(seed, { ...list, productions: list.custom ? list.productions : [production], voices: voice ? [voice] : list.voices }, same ? out : { custom_bpm: out.custom_bpm, production: production.id, voice: voice?.id }),
+    seed,
+  };
+}
+
+/** Everything drawn for this song that a returning buyer shouldn't get again (kept as gen.recipe). */
+export function recipeOf(list: Shortlist, frame: string | undefined, sounds: Pick<Sound, "production">[]) {
+  const mine = list.productions.filter((p) => sounds.some((s) => s.production === p.id));
+  return [...new Set([list.frames.find((f) => f.id === frame)?.id, list.shape.id, list.angle.id, ...mine.flatMap((p) => [p.twist.id, p.backing.id])])].filter((x): x is string => !!x);
 }

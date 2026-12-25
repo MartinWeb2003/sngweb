@@ -1,7 +1,8 @@
 import "server-only";
 import type { OrderPayload } from "@/types/order";
 import { cleanStory } from "@/config/packages";
-import { louderMp3 } from "./mp3gain";
+import { louderMp3, quietOpening } from "./mp3gain";
+import type { Directions } from "./sound";
 import { DELIVERED_VISIBLE_DAYS, type OrderStatus } from "./status";
 
 /**
@@ -63,10 +64,12 @@ export interface GenTask {
   error?: string;
   /** Earlier tasks for the same song that failed or got stuck; a late one that still finishes is used. */
   old?: string[];
+  /** New takes made because the singer came in too late. */
+  retakes?: number;
 }
 
 /** The sound of the second version and its task. url is set once it is stored. */
-export interface GenAlt extends Pick<GenState, "style" | "negative" | "bpm" | "key" | "meter" | "production" | "voice" | "seed" | "preview_seconds"> {
+export interface GenAlt extends Pick<GenState, "style" | "negative" | "bpm" | "key" | "meter" | "production" | "voice" | "seed" | "preview_seconds" | "arc" | "directions"> {
   task: GenTask;
   url?: string;
 }
@@ -86,6 +89,12 @@ export interface GenState {
   /** Picked production and singer from sound.ts (missing on songs made before it). */
   production?: string;
   voice?: string;
+  /** How the whole song grows (music prompt of the full song only). */
+  arc?: string;
+  /** Directions for the section tags of the music model; the stored lyrics keep plain [chorus] tags. */
+  directions?: Directions;
+  /** Ids of the ideas used (song-ideas.ts), so the same buyer gets others next time. */
+  recipe?: string[];
   seed?: number;
   /** Intro + chorus with the name: the preview. */
   preview_lyrics?: string;
@@ -375,11 +384,37 @@ export async function unfinishedOrders(): Promise<OrderRow[]> {
   return (await res.json()) as OrderRow[];
 }
 
+/** The songs this buyer already got from us (newest first), so the next one can be different. Never blocks an order. */
+export async function earlierSongs(row: OrderRow): Promise<{ title: string; chorus: string; sound: string; used: string[] }[]> {
+  if (!row.customer_email) return [];
+  const q = new URLSearchParams({ select: "id,gen", customer_email: `eq.${row.customer_email}`, "gen->>title": "not.is.null", order: "created_at.desc", limit: "6" });
+  const res = await rest(`orders?${q}`);
+  if (!res.ok) return [];
+  return ((await res.json()) as Pick<OrderRow, "id" | "gen">[])
+    .filter((o) => o.id !== row.id && o.gen?.title)
+    .map(({ gen }) => ({
+      title: gen!.title!,
+      chorus: (gen!.preview_lyrics ?? "").replace(/^\s*\[chorus[^\]]*\]\s*/i, "").split(/\n\s*(?:\n|\[)/)[0].replace(/\s*\n\s*/g, " / "),
+      sound: (gen!.style ?? "").slice(0, 220),
+      used: [gen!.production, gen!.voice, gen!.alt?.production, gen!.alt?.voice, ...(gen!.recipe ?? [])].filter((x): x is string => !!x),
+    }));
+}
+
 /** Number of orders matching PostgREST filters (for the generation limits). -1 when the count failed. */
 export async function countOrders(filters: string): Promise<number> {
   const res = await rest(`orders?select=id&${filters}`, { method: "HEAD", prefer: "count=exact" });
   const total = res.headers.get("content-range")?.split("/")[1];
   return res.ok && total ? Number(total) : -1;
+}
+
+/** Whether a finished preview starts without the singer (false when it can't be checked). */
+export async function opensQuietly(srcUrl: string): Promise<boolean> {
+  try {
+    const src = await fetch(srcUrl, { cache: "no-store" });
+    return src.ok && quietOpening(new Uint8Array(await src.arrayBuffer()));
+  } catch {
+    return false;
+  }
 }
 
 /** Downloads a Runware song (its URL expires), makes it as loud as other music and keeps it in a public bucket. */
