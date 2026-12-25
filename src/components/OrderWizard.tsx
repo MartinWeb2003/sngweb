@@ -263,7 +263,7 @@ export function OrderWizard({ defaultOccasion, defaultPackage, defaultVideo, hea
       });
       const data = (await res.json()) as OrderResponse;
       if (!data.ok) return setErr(data.error + (data.fields ? ` ${Object.values(data.fields).filter(Boolean).join(" ")}` : ""));
-      if (data.total > 0 && !data.test) {
+      if (data.total > 0) {
         // Same event ids as the server's Conversions API copies, so Meta counts each once.
         const params = { value: data.total, currency: "EUR", content_type: "product", content_ids: [s.pkg], content_category: occasionCategory(s.occasion), num_items: 1 };
         trackEvent("InitiateCheckout", params, { eventId: orderEventId("ic", data.orderId) });

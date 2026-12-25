@@ -5,7 +5,6 @@ import { getOrderOrThrow, markPaid, type OrderRow } from "./db";
 import { paidEmail, paidOwnerEmail, paymentProblemEmail } from "./email";
 import { cancelMails, ownerAddress, sendMail } from "./mail";
 import { sendPurchaseEvent } from "./purchase";
-import { isTestOrder } from "./test-order";
 import { autoFullPossible, followFull, startFull } from "./autosong";
 
 /** What the payment provider says was actually paid (read from Stripe/PayPal server-side, never from the browser). */
@@ -37,13 +36,11 @@ export async function fulfillPaid(orderId: string, paid: VerifiedPayment): Promi
   if (!row) return "already";
   await cancelMails(row.reminder_ids ?? []);
   after(() => sendPurchaseEvent(row));
-  const test = isTestOrder(row);
-  if (!test) after(() => recordEvent({ name: "paid", props: { iznos: Number(row.total_eur), preko: paid.via, video: row.video, express: row.express, tok: row.flow ?? "", paket: row.package ?? "" } }));
+  after(() => recordEvent({ name: "paid", props: { iznos: Number(row.total_eur), preko: paid.via, video: row.video, express: row.express, tok: row.flow ?? "", paket: row.package ?? "" } }));
   const songSoon = await startPaidSong(row);
-  const owner = paidOwnerEmail(row, paid.via);
   await Promise.all([
     sendMail({ to: row.customer_email, replyTo: ownerAddress(), ...paidEmail(row, { songSoon }) }),
-    sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...owner, subject: `${test ? "TEST " : ""}${owner.subject}` }),
+    sendMail({ to: ownerAddress(), replyTo: row.customer_email, ...paidOwnerEmail(row, paid.via) }),
   ]);
   return "paid";
 }

@@ -6,8 +6,7 @@ import { after } from "next/server";
 import { recordEvent, requestFacts } from "@/lib/analytics-server";
 import { inAppOf } from "@/lib/inapp";
 import { forWhomRow } from "@/lib/names";
-import { LYRICS_PDF, packageLabel, packageOfRow } from "@/config/packages";
-import { isTestOrder, offersFor, pdfFor } from "@/lib/test-order";
+import { LYRICS_PDF, packageLabel, packageOfRow, previewOffers } from "@/config/packages";
 
 /**
  * Lasting pay link from e-mails and the "čeka uplatu" bar. Stripe sessions and PayPal orders expire, so this
@@ -26,10 +25,10 @@ export async function GET(req: Request) {
   // Package picked on /pregled (?p=): switch the unpaid order to it, with the server-side price.
   // &v=b takes the second version of the song.
   // &pdf=1 adds the lyrics PDF (only when the lyrics exist and the package doesn't already include it).
-  const pick = offersFor(row).find((p) => p.id === sp.get("p"));
+  const pick = previewOffers(row).find((p) => p.id === sp.get("p"));
   if (pick) {
     const pdf = sp.get("pdf") === "1" && !!row.gen?.preview_lyrics && !LYRICS_PDF.includedIn.includes(pick.id);
-    const total = pick.price + (pdf ? pdfFor(row).price : 0);
+    const total = pick.price + (pdf ? LYRICS_PDF.price : 0);
     const version = sp.get("v") === "b" && row.gen?.alt?.url ? "b" : undefined;
     if (pick.id !== row.package || Number(row.total_eur) !== total || !!row.gen?.pdf !== pdf || row.gen?.pick !== version) {
       const patch = { package: pick.id, total_eur: total, video: pick.video, express: pick.express };
@@ -41,7 +40,7 @@ export async function GET(req: Request) {
       row = saved;
     }
   }
-  const pdfLine = row.gen?.pdf && !LYRICS_PDF.includedIn.includes(packageOfRow(row)?.id ?? "mini") ? pdfFor(row).price : 0;
+  const pdfLine = row.gen?.pdf && !LYRICS_PDF.includedIn.includes(packageOfRow(row)?.id ?? "mini") ? LYRICS_PDF.price : 0;
 
   const url = await openCheckout({
     orderId: row.id,
@@ -49,7 +48,7 @@ export async function GET(req: Request) {
     customerEmail: row.customer_email,
     // The price saved with the order, so a later visit never charges a different amount.
     lines: [
-      { label: `${isTestOrder(row) ? "TEST, " : ""}${packageLabel(row)}`, price: Number(row.total_eur) - pdfLine },
+      { label: packageLabel(row), price: Number(row.total_eur) - pdfLine },
       ...(pdfLine ? [{ label: LYRICS_PDF.name, price: pdfLine }] : []),
     ],
     // Back from checkout: preview orders return to their preview page, where the packages are.

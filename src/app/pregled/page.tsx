@@ -3,8 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { HeartHandshake, MessageCircle } from "lucide-react";
 import { saleOn, siteConfig } from "@/config/site";
-import { DEFAULT_PACKAGE, packageOfRow, type PackageId } from "@/config/packages";
-import { offersFor, pdfFor } from "@/lib/test-order";
+import { DEFAULT_PACKAGE, LYRICS_PDF, packageOfRow, previewOffers, type PackageId } from "@/config/packages";
 import { Logo } from "@/components/Logo";
 import { dbEnabled, getOrder } from "@/lib/db";
 import { songPageUrl, verifyPay } from "@/lib/sign";
@@ -60,7 +59,7 @@ export default async function PreviewPage({ searchParams }: PageProps<"/pregled"
   const alt = kind === "audio" && gen?.alt?.url && httpsOnly(gen.alt.url) ? gen.alt.url : undefined;
   const altPending = kind === "audio" && auto && !alt && gen?.alt?.task.status === "running";
   const who = forWhomRow(row);
-  const offers = offersFor(row);
+  const offers = previewOffers(row);
   const own = packageOfRow(row)?.id;
   // Automatic previews: preselect the song alone (made and sent in minutes, the easiest yes); the video is the upgrade.
   const want: PackageId = own === "pozivnica" ? own : auto ? "pjesma" : gen ? DEFAULT_PACKAGE : (own ?? DEFAULT_PACKAGE);
@@ -150,7 +149,7 @@ export default async function PreviewPage({ searchParams }: PageProps<"/pregled"
               main={auto ? ["pjesma", "standard"] : undefined}
               payBase={payBase}
               note={auto ? "pjesma stiže par minuta nakon plaćanja" : `pjesma stiže ${delivery}`}
-              pdf={gen?.preview_lyrics ? pdfFor(row) : null}
+              pdf={gen?.preview_lyrics ? LYRICS_PDF : null}
               sale={saleOn() ? { name: siteConfig.sale.name, endsLabel: siteConfig.sale.endsLabel } : null}
             />
           </section>
