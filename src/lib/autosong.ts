@@ -106,12 +106,19 @@ async function retry(row: OrderRow, kind: "preview" | "full", reason: string): P
 /** Starting a song: a second go after a moment when Runware doesn't accept it. */
 const twice = (start: () => Promise<string>) => start().catch(() => sleep(3000).then(start));
 
+/**
+ * Marks a new order as being written. Awaited before the buyer is sent to /pregled: without it the page could open
+ * first, find nothing in progress and say the preview takes hours.
+ */
+export const markWriting = (orderId: string) =>
+  editGen(orderId, (r) => (r.gen ? null : { gen: { stage: "tekst", at: now(), seed: newSeed() } }));
+
 /** Right after a preview order is saved: write the lyrics, then start the preview at Runware. */
 export async function startPreview(orderId: string) {
   let row = await getOrder(orderId);
   if (!row) return;
-  const seed = newSeed();
-  row = (await saveGen(row, { stage: "tekst", at: now(), seed })) ?? row;
+  row = (await markWriting(orderId)) ?? (await getOrder(orderId)) ?? row;
+  const seed = row.gen?.seed ?? newSeed();
   try {
     const { lyrics, alt } = await writeLyrics(row, seed);
     const gen: GenState = { ...lyrics, seed, stage: "glazba", at: now() };

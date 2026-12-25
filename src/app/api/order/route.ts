@@ -5,7 +5,7 @@ import { dbEnabled, insertOrder, saveReminderIds, type OrderTracking } from "@/l
 import { canCancelMails, cancelMails, scheduleMail, sendMail, ownerAddress } from "@/lib/mail";
 import { confirmEnabled, confirmUrl, payLinkUrl, previewPageUrl } from "@/lib/sign";
 import { genEnabled, PER_EMAIL_DAILY, previewsToday, underDailyCap } from "@/lib/songgen";
-import { startPreview } from "@/lib/autosong";
+import { markWriting, startPreview } from "@/lib/autosong";
 import { openCheckout, paymentProvider } from "@/lib/checkout";
 import { requestContext, sendCapiEvent } from "@/lib/meta-capi";
 import { recordEvent, requestFacts } from "@/lib/analytics-server";
@@ -209,6 +209,7 @@ export async function POST(req: Request) {
     if (dbEnabled() && !stored) return json({ ok: false, error: `Narudžbu trenutno ne možemo zaprimiti. ${tryAgain}` }, 503);
     if (auto && stored) {
       // The page the buyer waits on: it shows progress, then plays the preview and the packages.
+      await markWriting(orderId).catch(() => null); // startPreview does it again if this failed
       after(() => startPreview(orderId));
       return json({ ok: true, orderId, total, lines, emailed: false, preview: true, previewPage: previewPageUrl(orderId), provider, test: !!test });
     }
