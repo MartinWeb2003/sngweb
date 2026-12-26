@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { siteConfig } from "@/config/site";
 import { cleanStory, packageOfRow } from "@/config/packages";
 import { formatDateHr, orDefault } from "./order";
-import { DIRECTED, DIRECTIONS, otherSound, recipeOf, shortlist, soundOf, tempoOf, type Shortlist, type Version } from "./sound";
+import { DIRECTED, DIRECTIONS, recipeOf, shortlist, soundOf, tempoOf, type Shortlist, type Version } from "./sound";
 import { countOrders, dbEnabled, earlierSongs, type GenState, type OrderRow } from "./db";
 
 /**
@@ -50,7 +50,7 @@ export async function previewsToday(email: string) {
 
 const TAGS = {
   type: "object",
-  description: "One word for how each section is performed in this version, matching the brief. verse2 = later verses, final = the last chorus.",
+  description: "One word for how each section is performed, matching the brief. verse2 = later verses, final = the last chorus.",
   properties: Object.fromEntries(DIRECTED.map((k) => [k, { type: "string", enum: DIRECTIONS }])),
   required: DIRECTED,
   additionalProperties: false,
@@ -63,7 +63,7 @@ const VERSION = {
     voice: { type: "string", description: "The id of the singer from the list in the message." },
     brief: {
       type: "string",
-      description: "The music brief in English for this version, 550 to 850 characters, written as the system prompt explains.",
+      description: "The music brief in English, 550 to 850 characters, written as the system prompt explains.",
     },
     arc: {
       type: "string",
@@ -106,10 +106,9 @@ const LYRICS_SCHEMA = {
     },
     mini_rest_lyrics: { type: "string", description: "Short ending for a 75 s version, after the first chorus and verse: the [chorus] again and an [outro] line." },
     custom_bpm: { type: "integer", description: "Typical tempo of the style the buyer typed, 0 when they didn't type one." },
-    version_a: VERSION,
-    version_b: VERSION,
+    version: VERSION,
   },
-  required: ["core", "hooks", "frame", "title", "name_accusative", "preview_lyrics", "rest_lyrics", "mini_rest_lyrics", "custom_bpm", "version_a", "version_b"],
+  required: ["core", "hooks", "frame", "title", "name_accusative", "preview_lyrics", "rest_lyrics", "mini_rest_lyrics", "custom_bpm", "version"],
   additionalProperties: false,
 } as const;
 
@@ -126,7 +125,7 @@ Prvo u core zapiši što je istina samo o ovoj osobi, pa u hooks smisli tri razl
 - Drži se jedne slike kroz cijelu pjesmu umjesto da u svakoj strofi krene nova usporedba.
 - Rime su čiste ili dobre asonance i nikad ne iskrivljuju rečenicu, red riječi ni naglasak. Ako rima traži neprirodnu rečenicu, promijeni rimu. Svaki stih mora biti gramatički ispravan i smislen kad se pročita naglas.
 - Ništa ne izmišljaj o osobi (mjesta, događaje, brojke, imena, godine, tko je tu, tko nije živ). Opće slike su u redu. Ako je priča kratka, produbi ono što piše umjesto da dodaješ činjenice.
-- Pazi na rod i odnos: tko pjeva kome mora biti jasno i isto do kraja. Pjesma je dar pa kupac govori osobi, osim ako ideja traži drukčije. Oba pjevača (version_a i version_b) pjevaju isti tekst, zato izbjegni oblike koji otkrivaju rod pjevača ako ga priča ne otkriva.
+- Pazi na rod i odnos: tko pjeva kome mora biti jasno i isto do kraja. Pjesma je dar pa kupac govori osobi, osim ako ideja traži drukčije. Rod pjevača u tekstu mora odgovarati odabranom glasu i priči; ako priča ne kaže tko pjeva, izbjegni oblike koji to otkrivaju.
 - Istrošeno i zabranjeno: "ovo je tvoj dan", "sretan dan", "srce pjeva", "cijeli svijet", "sunce sja", "zvijezda na nebu", "uz tebe sve je lakše", "hvala za svaki dan", "neka ti se želje ispune", rime dan/znam/sam i tebe/mene. "Sretan rođendan" smije doći najviše jednom u cijeloj pjesmi.
 - Prirodan hrvatski bez engleskih riječi, osim ako ih kupac koristi. Bez crtica (– ili —) i emojija. Ako je kraj jasan iz priče (Dalmacija, Zagorje, Slavonija), smiješ dodati poneku domaću riječ, ali ne glumi dijalekt.
 
@@ -139,12 +138,12 @@ Prvo u core zapiši što je istina samo o ovoj osobi, pa u hooks smisli tri razl
 - Prateći vokali idu u zagradu na kraj stiha i kratki su (1 do 4 sloga): "Dario, guraj ga, guraj (guraj!)". Najviše dva u refrenu i jedan u strofi, samo ako paše zvuku. Nikad u prvom stihu ako bi prekrili ime. U tihim baladama jeka zadnje riječi ili ništa.
 - Oznake sekcija su samo [verse], [chorus], [pre-chorus], [bridge], [outro], bez ikakvih dodataka. Nikad [intro].
 - Pjesma POČINJE ODMAH refrenom: preview_lyrics ([chorus] pa [verse]) je besplatni pregled od oko ${siteConfig.preview.seconds} sekundi. Ime je u prvoj sekundi, a u strofi su najosobnije sitnice iz priče.
-- Broj stihova za rest_lyrics piše uz svaku produkciju. Uzmi onaj uz sporiju od dvije odabrane i drži ga se, inače pjesma ostane prazna ili se reže.
+- Broj stihova za rest_lyrics piše uz svaku produkciju. Drži ga se, inače pjesma ostane prazna ili se reže.
 - Video pozivnica: refren poziva goste i spominje slavljenika; datum, sat i mjesto iz priče pjevaju se u strofama.
 
-# DVIJE VERZIJE
+# ZVUK (version)
 
-Isti tekst dobiva dva zvuka. Kupac ih sluša jedan za drugim i bira, pa moraju zvučati kao dvije različite pjesme. Popisi su izvučeni nasumično: za version_a uzmi PRVU produkciju i PRVOG pjevača, za version_b DRUGU produkciju i sljedećeg pjevača ISTOG spola (ili duet; ako je prvi duet ili dječja grupa, bilo kojeg sljedećeg). Obje moraju imati isti ili susjedni tempo (sporo, srednje, brzo), jer pjevaju isti tekst. Preskoči samo ono što se zaista kosi s pričom, prigodom ili tekstom (klupska glazba za tužnu priču) i tada uzmi sljedeće na popisu.
+Popisi su izvučeni nasumično, da pjesme ne zvuče isto: uzmi PRVU produkciju i PRVOG pjevača. Preskoči samo ono što se zaista kosi s pričom, prigodom ili tekstom (klupska glazba za tužnu priču) i tada uzmi sljedeće na popisu. Ne biraj nešto dalje samo zato što paše malo bolje.
 
 # GLAZBENI OPIS (brief, na engleskom)
 
@@ -159,8 +158,8 @@ Piši ga kao producent koji studijskim glazbenicima objašnjava baš OVU pjesmu,
 Primjer razine detalja (ne prepisuj ga):
 "Funny Croatian Balkan pop-folk song. A proud mother reads out her year in review from her phone like an award ceremony. Female lead vocal, 50 to 55 years old, strong and theatrical, clear Croatian diction, sings like she is scolding and bragging at the same time: half sung and dry in the verses, triumphant and loud in the chorus. Accordion and punchy drums drive the song, clarinet runs answer the ends of the lines, tamburica chops the offbeat, handclaps arrive only in the chorus. Female backing vocals answer back like nosy neighbours. The verse stays small and bossy, the chorus opens wide in major. Catchy singalong, comedic but musically serious, radio-ready mix."
 
-U opisu nikad: tempo u BPM, tonalitet, imena stvarnih izvođača ili pjesama, uvod ili instrumenti prije glasa, proturječni zvukovi, zvučni efekti, izgovoreni dijelovi. Ne ponavljaj u oba opisa iste riječi, a "warm", "heartfelt", "gentle" i "joyful" izbjegavaj jer od njih sve pjesme zvuče isto.
-Ako je kupac sam upisao stil, oba opisa drže se točno tog stila, ali s dva različita pristupa (npr. akustično i s punim bendom). Ako je naveo izvođača ili pjesmu, opiši zvuk općenito, bez imena.`;
+U opisu nikad: tempo u BPM, tonalitet, imena stvarnih izvođača ili pjesama, uvod ili instrumenti prije glasa, proturječni zvukovi, zvučni efekti, izgovoreni dijelovi. Riječi "warm", "heartfelt", "gentle" i "joyful" izbjegavaj jer od njih sve pjesme zvuče isto.
+Ako je kupac sam upisao stil, opis se drži točno tog stila. Ako je naveo izvođača ili pjesmu, opiši zvuk općenito, bez imena.`;
 
 /** Croatian syllables ≈ vowels, plus syllabic r (prst, vrt, trčati). */
 export function syllables(line: string) {
@@ -231,7 +230,7 @@ function brief(row: OrderRow, list: Shortlist, earlier: Earlier) {
     row.event_date ? `Datum proslave: ${formatDateHr(row.event_date)}` : "",
     pkg?.id === "pozivnica" ? "Vrsta: video pozivnica" : "",
     `\nPriča kupca (pitanja i odgovori):\n${cleanStory(row.story)}`,
-    list.custom ? `\nKupac je sam upisao stil glazbe: "${list.custom}". Oba opisa pišeš za taj stil, a tempo stavi u custom_bpm. Produkcije ispod služe samo za ideje.` : "",
+    list.custom ? `\nKupac je sam upisao stil glazbe: "${list.custom}". Opis pišeš za taj stil, a tempo stavi u custom_bpm. Produkcije ispod služe samo za ideje.` : "",
     `\nProdukcije:\n${list.productions
       .map((p) => `- ${p.id} (${tempoOf(p)}): paše za: ${p.fits}. Zvuk: ${p.sound} Prateći vokali: ${p.backing.text}. Poseban trenutak (za arc): ${p.twist.text}. Stihova u rest_lyrics: oko ${restLines(long, (p.bpm[0] + p.bpm[1]) / 2)}.`)
       .join("\n")}`,
@@ -249,7 +248,7 @@ function brief(row: OrderRow, list: Shortlist, earlier: Earlier) {
 let anthropic: Anthropic | null = null;
 const EFFORT = (process.env.LYRICS_EFFORT || "medium") as "low" | "medium" | "high";
 
-/** One Claude call: title, lyrics split into preview / rest, and the briefs for both versions. The seed decides the shortlist. */
+/** One Claude call: title, lyrics split into preview / rest, and the music brief. The seed decides the shortlist. */
 export async function writeLyrics(row: OrderRow, seed: number) {
   anthropic ??= new Anthropic();
   // A returning buyer gets other arrangements, singers and ideas than last time.
@@ -263,13 +262,9 @@ export async function writeLyrics(row: OrderRow, seed: number) {
     messages.push({ role: "assistant", content: out.raw }, { role: "user", content: `Prije pjevanja ispravi:\n- ${problems.join("\n- ")}\nOstalo ostavi kako je i vrati cijeli JSON ponovno.` });
     out = await ask(messages).catch(() => out);
   }
-  const { version_a, version_b, custom_bpm, frame } = out.parsed;
-  const sound = soundOf(seed, list, { ...version_a, custom_bpm });
-  const alt = otherSound(list, sound, { ...version_b, custom_bpm });
-  return {
-    lyrics: { ...clean(out.parsed), name_acc: accusative(row.recipient_name, out.parsed.name_accusative), ...sound, recipe: recipeOf(list, frame, [sound, alt]) },
-    alt,
-  };
+  const { version, custom_bpm, frame } = out.parsed;
+  const sound = soundOf(seed, list, { ...version, custom_bpm });
+  return { ...clean(out.parsed), name_acc: accusative(row.recipient_name, out.parsed.name_accusative), ...sound, recipe: recipeOf(list, frame, [sound]) };
 }
 
 async function ask(messages: Anthropic.Beta.BetaMessageParam[]) {
@@ -307,8 +302,7 @@ interface Lyrics {
   preview_lyrics: string;
   rest_lyrics: string;
   mini_rest_lyrics: string;
-  version_a: Version;
-  version_b: Version;
+  version: Version;
 }
 
 function clean(out: Lyrics) {

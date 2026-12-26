@@ -666,7 +666,7 @@ function fresh<T extends { id: string }>(r: Rng, xs: readonly T[], n: number, us
 const clashes = (p: Production, id: string) =>
   (/(^|, )choir/.test(p.avoid) && id === "zbor-tiho") || ((/(^|, )drums/.test(p.avoid) || /no drums/.test(p.sound)) && ["late-drums", "crowd", "half-time"].includes(id));
 
-/** For Claude, so both versions of a song suit the same lyrics. */
+/** For Claude, so the lyrics suit the tempo. */
 export const tempoOf = (p: Production) => (p.bpm[1] <= 90 ? "sporo" : p.bpm[1] <= 112 ? "srednje" : "brzo");
 
 const moodOf = (p: Production): Mood => (p.bpm[1] <= 100 ? "soft" : "fun");
@@ -716,7 +716,7 @@ export const DIRECTIONS = ["anthemic", "energetic", "explosive", "powerful", "em
 export const DIRECTED = ["chorus", "verse", "verse2", "prechorus", "bridge", "final", "outro"] as const;
 export type Directions = Partial<Record<(typeof DIRECTED)[number], string>>;
 
-/** One version of the song as Claude describes it. */
+/** The sound as Claude describes it. */
 export interface Version {
   production: string;
   voice: string;
@@ -746,7 +746,7 @@ const plain = (s: string | undefined, max: number) => (s ?? "").replace(/[[\]\r\
 const cleanDirections = (d: Directions | undefined): Directions =>
   Object.fromEntries(DIRECTED.map((k) => [k, d?.[k]]).filter(([, w]) => (DIRECTIONS as readonly (string | undefined)[]).includes(w)));
 
-/** The finished sound of one version. Without a usable brief the prompt is put together from the fixed descriptions. */
+/** The finished sound. Without a usable brief the prompt is put together from the fixed descriptions. */
 export function soundOf(seed: number, list: Shortlist, out: Partial<Version> & { custom_bpm?: number }): Sound {
   const p = list.productions.find((x) => x.id === out.production) ?? list.productions[0];
   const v = list.voices.find((x) => x.id === out.voice) ?? list.voices[0];
@@ -769,26 +769,6 @@ export function soundOf(seed: number, list: Shortlist, out: Partial<Version> & {
     bpm: bpm || Math.round(p.bpm[0] + r() * (p.bpm[1] - p.bpm[0])),
     key: pick(r, p.keys),
     ...(!list.custom && p.meter && { meter: p.meter }),
-  };
-}
-
-/**
- * The sound of the second version: another arrangement and another singer than the first. The singer keeps the gender
- * (the lyrics may say "volio" or "voljela"; a duet or children leave that open); without another one, the same stays.
- */
-export function otherSound(list: Shortlist, first: Sound, out: Partial<Version> & { custom_bpm?: number }) {
-  const used = VOICES.find((v) => v.id === first.voice);
-  const others = list.voices.filter((v) => v.id !== first.voice && (used?.g === "x" || v.g === used?.g || v.g === "x"));
-  const voice = others.find((v) => v.id === out.voice) ?? others[0] ?? used;
-  // The lyrics are written for the first tempo; much slower, they leave a wordless opening.
-  const rest = list.productions.filter((p) => p.id !== first.production).sort((a, b) => Math.abs(a.bpm[0] - first.bpm) - Math.abs(b.bpm[0] - first.bpm));
-  const production = rest.find((p) => p.id === out.production) ?? rest[0] ?? list.productions[0];
-  const seed = Math.floor(Math.random() * 2_000_000_000);
-  // Swapped by us: Claude's brief was written for something else, so it is left out.
-  const same = voice?.id === out.voice && (!!list.custom || production.id === out.production);
-  return {
-    ...soundOf(seed, { ...list, productions: list.custom ? list.productions : [production], voices: voice ? [voice] : list.voices }, same ? out : { custom_bpm: out.custom_bpm, production: production.id, voice: voice?.id }),
-    seed,
   };
 }
 

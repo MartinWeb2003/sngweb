@@ -133,19 +133,14 @@ export async function startPreview(orderId: string) {
   row = (await markWriting(orderId)) ?? (await getOrder(orderId)) ?? row;
   const seed = row.gen?.seed ?? newSeed();
   try {
-    const { lyrics, alt } = await writeLyrics(row, seed);
+    const lyrics = await writeLyrics(row, seed);
     const gen: GenState = { ...lyrics, seed, stage: "glazba", at: now() };
     gen.preview_seconds = previewSeconds(gen);
     const id = row.id;
-    // Two versions at once: the buyer picks a favourite instead of deciding about the only one.
-    const second: GenState = { ...gen, ...alt };
-    second.preview_seconds = previewSeconds(second);
-    const [uuid, altUuid] = await Promise.all([
-      twice(() => submitPreview(gen, webhookUrl(id))),
-      submitPreview(second, webhookUrl(id)).catch(() => null), // a bonus: the order goes on without it
-    ]);
-    const task = (u: string): GenTask => ({ uuid: u, at: now(), status: "running" });
-    const saved = await saveGen(row, { ...gen, preview: task(uuid), ...(altUuid && { alt: { ...alt, preview_seconds: second.preview_seconds, task: task(altUuid) } }) });
+    // One version since 26 Dec 2026: a second one made every preview about a third dearer. Orders from 25 and 26 Dec
+    // may still have two (gen.alt), so the rest of this file and /pregled keep handling them.
+    const uuid = await twice(() => submitPreview(gen, webhookUrl(id)));
+    const saved = await saveGen(row, { ...gen, preview: { uuid, at: now(), status: "running" } });
     if (!saved) throw new Error("spremanje pregleda nije uspjelo");
   } catch (e) {
     await toManual((await getOrder(orderId)) ?? row, e instanceof Error ? e.message : String(e));
